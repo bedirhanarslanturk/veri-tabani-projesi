@@ -7,7 +7,7 @@
 Bu proje; otel odalarının, sezonluk fiyatların, misafir ve personel kayıtlarının, rezervasyon/konaklama süreçlerinin, ek hizmetlerin, ödemelerin ve temizlik takibinin yönetildiği 3NF uyumlu (13 tablolu) ilişkisel bir veritabanı sistemidir.
 
 ## ER Diyagramı
-![ER Diyagramı](docs/er-diyagrami.png)
+![ER Diyagramı](docs/Başlıksız%20Diyagram.drawio.png)
 
 ## Veritabanı Kurulum Sırası
 MySQL Workbench üzerinden `sql/` klasöründeki dosyalar aşağıdaki sırayla çalıştırılmalıdır:
