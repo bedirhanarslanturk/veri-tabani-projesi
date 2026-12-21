@@ -1,0 +1,9 @@
+spring.datasource.url=jdbc:mysql://localhost:3306/otel_yonetim?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+spring.datasource.username=root
+spring.datasource.password=SIFRENIZI_YAZIN
+spring.jpa.hibernate.ddl-auto=none
+spring.jpa.show-sql=true
+server.port=8080
+
+jwt.secret=OtelYonetimSistemiCokGizliAnahtar2026EnAz32KarakterOlmali!
+jwt.expiration-ms=86400000
