@@ -1,0 +1,43 @@
+{
+  "info": {
+    "name": "Otel Rezervasyon API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Login (JWT)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "http://localhost:8080/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"admin\",\n  \"role\": \"ADMIN\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Rezervasyon Listele",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "http://localhost:8080/api/resepsiyon/rezervasyonlar"
+      }
+    },
+    {
+      "name": "Rezervasyon Olustur (Cakisma Testi)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "http://localhost:8080/api/resepsiyon/rezervasyonlar",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"misafir_id\": 1,\n  \"oda_id\": 1,\n  \"giris_tarihi\": \"2026-12-27\",\n  \"cikis_tarihi\": \"2026-12-29\",\n  \"kisi_sayisi\": 2\n}"
+        }
+      }
+    }
+  ]
+}
