@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Otel Rezervasyon ve Konaklama Paneli</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>Otel Rezervasyon Paneli</h1>
+
+    <section class="card">
+      <h2>Resepsiyon Girişi (JWT)</h2>
+      <form id="loginForm">
+        <input id="username" type="text" value="admin" placeholder="Kullanıcı adı" required />
+        <input id="role" type="text" value="ADMIN" placeholder="Rol" required />
+        <button type="submit">Token Al</button>
+      </form>
+      <p id="authStatus">Henüz giriş yapılmadı.</p>
+    </section>
+
+    <section class="card">
+      <h2>Yeni Rezervasyon</h2>
+      <form id="rezervasyonForm">
+        <input id="misafirId" type="number" value="1" min="1" placeholder="Misafir ID" required />
+        <input id="odaId" type="number" value="1" min="1" placeholder="Oda ID" required />
+        <input id="girisTarihi" type="date" value="2026-12-27" required />
+        <input id="cikisTarihi" type="date" value="2026-12-29" required />
+        <input id="kisiSayisi" type="number" value="2" min="1" required />
+        <button type="submit">Kaydet</button>
+      </form>
+      <p id="formFeedback"></p>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <h2>Rezervasyon Listesi</h2>
+        <button id="refreshBtn" type="button">Yenile</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Misafir</th>
+            <th>Oda</th>
+            <th>Giriş</th>
+            <th>Çıkış</th>
+            <th>Kişi</th>
+            <th>Durum</th>
+          </tr>
+        </thead>
+        <tbody id="rezervasyonBody"></tbody>
+      </table>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
