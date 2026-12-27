@@ -18,3 +18,17 @@ MySQL Workbench üzerinden `sql/` klasöründeki dosyalar aşağıdaki sırayla 
 4. `sql/06_seed_data.sql` — Test amaçlı örnek verilerin eklenmesi
 5. `sql/07_queries.sql` — Raporlama, JOIN ve log kontrol sorguları
 6. `sql/08_procedures_views.sql` — Özet view ve stored procedure tanımları
+## Temiz Kurulum ve Son Kontrol (27 Aralık)
+
+### 1. Veritabanı Kurulumu
+1. MySQL sunucusunu başlat ve şema/seed betiklerini sırayla çalıştır (`sql/09_transaction_checkout.sql`, `sql/10_seed_large.sql`).
+2. `Rezervasyon`, `oda_id`, `giris_tarihi`, `cikis_tarihi`, `durum` ve `sp_checkout_rezervasyon` adlarının veritabanında mevcut olduğunu doğrula.
+
+### 2. Backend Çalıştırma
+1. `backend/src/main/resources/application.properties` içindeki DB kullanıcı/şifre/port bilgilerini kontrol et.
+2. Spring Boot uygulamasını `8080` portunda başlat.
+
+### 3. API ve Frontend Doğrulama
+1. `docs/postman-collection.json` koleksiyonunu Postman'a içe aktar; `POST /api/auth/login` ile token al.
+2. `GET /api/resepsiyon/rezervasyonlar` ve çakışma testi (`409 Conflict`) senaryolarını çalıştır.
+3. `frontend/index.html` üzerinden giriş, listeleme ve yeni rezervasyon akışını kontrol et.
