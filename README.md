@@ -1,34 +1,44 @@
 # Otel Rezervasyon ve Konaklama Yönetim Sistemi
 
-**Proje Üyeleri:** Bedirhan Arslantürk, Abdurrahman Eren Eşkielma  
-**Teknolojiler:** MySQL, Java (Spring Boot)
+YZM2033 · Veri Tabanı Yönetim Sistemleri  
+Bedirhan Arslantürk ve Abdurrahman Eren Eşkielma
 
-## Proje Özeti
-Bu proje; otel odalarının, sezonluk fiyatların, misafir ve personel kayıtlarının, rezervasyon/konaklama süreçlerinin, ek hizmetlerin, ödemelerin ve temizlik takibinin yönetildiği 3NF uyumlu (13 tablolu) ilişkisel bir veritabanı sistemidir.
+[Proje raporu](docs/proje-raporu.md) · [Tanıtım videosu](https://youtu.be/SOtigXXOrFY) · [Postman koleksiyonu](docs/postman-collection.json) · [ER diyagramı](docs/ER%20Diyagram.drawio.png) · [Canlı SQL kontrolleri](sql/11_canli_kontrol.sql)
 
-## ER Diyagramı
-![ER Diyagramı](docs/Başlıksız%20Diyagram.drawio.png)
+Java 17, Spring Boot 3.3.5, MySQL 8 ve tarayıcıda çalışan HTML, CSS ve JavaScript kullanılır. Spring Boot hem paneli hem de REST API'yi sunar.
 
-## Veritabanı Kurulum Sırası
-MySQL Workbench üzerinden `sql/` klasöründeki dosyalar aşağıdaki sırayla çalıştırılmalıdır:
+## Windows'ta çalıştırma
 
-1. `sql/00_all_tables.sql` — 13 tablonun ve ilişkilerin (FK/PK) oluşturulması
-2. `sql/04_indexes.sql` — Performans için indekslerin eklenmesi
-3. `sql/05_triggers.sql` — Oda durumu güncelleme ve `IslemLog` trigger'ları
-4. `sql/06_seed_data.sql` — Test amaçlı örnek verilerin eklenmesi
-5. `sql/07_queries.sql` — Raporlama, JOIN ve log kontrol sorguları
-6. `sql/08_procedures_views.sql` — Özet view ve stored procedure tanımları
-## Temiz Kurulum ve Son Kontrol 
+1. MySQL 8 sunucusunun 3306 portunda çalıştığını doğrulayın. Yerel örnek kurulum için yeni şema, tablo, tetikleyici, görünüm ve prosedür oluşturabilen bir hesap gerekir. Varsayılan kullanıcı `root`.
+2. Depodan çalıştırıyorsanız JDK 17 veya üstü ve Maven 3.9+ ile [Savunma-Baslat.cmd](Savunma-Baslat.cmd) dosyasını açın. JAR yoksa ilk çalıştırmada Maven bağımlılıkları indirir ve derler. Hazır JAR bulunan pakette Maven gerekmez.
+3. **Prova** veya **Savunma** seçin. Yerel MySQL parolasını yalnızca açılan pencereye girin. Uygulama parolayı dosyaya kaydetmez.
+4. [Paneli açın](http://localhost:8081/). Konsol açık kalmalıdır. Yönetici bilgileri seçili gelir. **Giriş yap** düğmesine basın.
 
-### 1. Veritabanı Kurulumu
-1. MySQL sunucusunu başlat ve şema/seed betiklerini sırayla çalıştır (`sql/09_transaction_checkout.sql`, `sql/10_seed_large.sql`).
-2. `Rezervasyon`, `oda_id`, `giris_tarihi`, `cikis_tarihi`, `durum` ve `sp_checkout_rezervasyon` adlarının veritabanında mevcut olduğunu doğrula.
+Prova için `otel_savunma_prova`, sunum için `otel_savunma` kullanılır. İlk açılışta 20 oda, 50 misafir ve 200 rezervasyon oluşturulur. Eski `otel_yonetim` şemasına dokunulmaz. Sonraki açılışlarda veriler korunur. Örnek tarihler ilk kurulumu temel alır. Sunum ortamını sunum günü, savunma başlamadan önce hazırlayın.
 
-### 2. Backend Çalıştırma
-1. `backend/src/main/resources/application.properties` içindeki DB kullanıcı/şifre/port bilgilerini kontrol et.
-2. Spring Boot uygulamasını `8080` portunda başlat.
+Kaynak değiştirildiyse uygulamayı kapatın. `backend` içinde `mvn clean package` çalıştırın. Ön yüz ve SQL dosyaları derlemede JAR'a eklenir. Mevcut şemalara kendiliğinden güncelleme uygulanmaz.
 
-### 3. API ve Frontend Doğrulama
-1. `docs/postman-collection.json` koleksiyonunu Postman'a içe aktar; `POST /api/auth/login` ile token al.
-2. `GET /api/resepsiyon/rezervasyonlar` ve çakışma testi (`409 Conflict`) senaryolarını çalıştır.
-3. `frontend/index.html` üzerinden giriş, listeleme ve yeni rezervasyon akışını kontrol et.
+## Yerel örnek hesaplar
+
+| Kullanıcı | Rol | İşlemler |
+|---|---|---|
+| admin | Yönetici | Resepsiyon işlemleri, ana veriler ve aylık rapor |
+| resepsiyon | Resepsiyonist | Rezervasyon, konaklama, hizmet, ödeme ve odalar |
+| misafir | Misafir | Oda arama, kendi rezervasyonları, iptal ve geçmiş |
+
+Üç örnek hesabın yerel demo parolası `OtelDemo!26`. Örnek veriler kurgusaldır. Uygulama 127.0.0.1'e bağlıdır. Bu hesaplarla internet yayını yapılmamalıdır.
+
+## Canlı gösterim
+
+1. **Rezervasyonlar** sayfasında 1 numaralı misafir ve 1 numaralı oda için bugünden yarına bir kişilik kayıt girin. Aynı verileri tekrar gönderin. İlk kayıt 201, ikinci kayıt 409 verir.
+2. **Çıkış ve ödeme** sayfasında 1 numaralı konaklamayı, yani 201 numaralı odayı seçin. **Eksik ödeme dene** ile işlem öncesi ve sonrası sütunlarını karşılaştırın. Tam tutarla çıkışı yaptığınızda bu örnek konaklama kapanır.
+3. **Oda durumu**, **Günün akışı** ve **Konaklamalar** ekranları görünümleri kullanır. **Aylık rapor** prosedür sonucu döndürür. İşlem günlüğü ödeme ve rezervasyon değişikliklerini gösterir.
+4. Workbench'te [kontrol sorgularını](sql/11_canli_kontrol.sql) doğru şemada, tek tek çalıştırın. Başarılı çıkışı tekrar göstermek için başka bir açık hesap seçin.
+
+## Elle kurulum ve test
+
+Başlatıcı ilk kurulumu otomatik yapar. Elle kurulum gerekiyorsa **yeni bir ortamda** `sql` altındaki 00, 04, 05, 06, 08, 09 ve 10 dosyalarını sırayla bir kez çalıştırın. 07 ve 11 sorgu dosyalarıdır. `SPRING_DATASOURCE_PASSWORD` değerini yerel ortamda tanımlayıp `backend` dizininde `mvn spring-boot:run` çalıştırın. Parolaları depoya eklemeyin.
+
+Postman testlerini aynı sırayla yalnızca **Prova** verisiyle çalıştırın. Koleksiyon bir rezervasyon oluşturur ve iptal eder. Başarılı ödeme bölümü varsayılan olarak kapalıdır. Detaylar koleksiyon açıklamasındadır. [Ayrı test betiği](tests/prova.mjs) taze, tek kullanımlık bir test veritabanı ve 18081 portunda çalışan uygulama gerektirir. Bu betik konaklama kapatır ve örnek verileri değiştirir.
+
+![Temel varlıklar ve ilişkiler](docs/ER%20Diyagram.drawio.png)

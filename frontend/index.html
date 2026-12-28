@@ -1,59 +1,79 @@
 <!doctype html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Otel Rezervasyon ve Konaklama Paneli</title>
-  <link rel="stylesheet" href="styles.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c38">
+  <title>Avlu Otel · Rezervasyon ve Konaklama</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23123c38'/%3E%3Cpath d='M9 32V18a11 11 0 0 1 22 0v14M15 32V18a5 5 0 0 1 10 0v14' fill='none' stroke='%23e9cda3' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
 </head>
 <body>
-  <main class="container">
-    <h1>Otel Rezervasyon Paneli</h1>
-
-    <section class="card">
-      <h2>Resepsiyon Girişi (JWT)</h2>
-      <form id="loginForm">
-        <input id="username" type="text" value="admin" placeholder="Kullanıcı adı" required />
-        <input id="role" type="text" value="ADMIN" placeholder="Rol" required />
-        <button type="submit">Token Al</button>
-      </form>
-      <p id="authStatus">Henüz giriş yapılmadı.</p>
-    </section>
-
-    <section class="card">
-      <h2>Yeni Rezervasyon</h2>
-      <form id="rezervasyonForm">
-        <input id="misafirId" type="number" value="1" min="1" placeholder="Misafir ID" required />
-        <input id="odaId" type="number" value="1" min="1" placeholder="Oda ID" required />
-        <input id="girisTarihi" type="date" value="2026-12-27" required />
-        <input id="cikisTarihi" type="date" value="2026-12-29" required />
-        <input id="kisiSayisi" type="number" value="2" min="1" required />
-        <button type="submit">Kaydet</button>
-      </form>
-      <p id="formFeedback"></p>
-    </section>
-
-    <section class="card">
-      <div class="row">
-        <h2>Rezervasyon Listesi</h2>
-        <button id="refreshBtn" type="button">Yenile</button>
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <defs>
+      <symbol id="mark" viewBox="0 0 46 44">
+        <path d="M4 41V21a19 19 0 0 1 38 0v20h-8V21a11 11 0 0 0-22 0v20z M20 41V21a3 3 0 0 1 6 0v20z" fill="none" stroke="currentColor" stroke-width="2"/>
+      </symbol>
+    </defs>
+  </svg>
+  <div id="welcome">
+    <aside class="cover">
+      <div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg> Avlu Otel</div>
+      <div class="intro">
+        <span class="eyebrow">Rezervasyon ve konaklama</span>
+        <h1>Avlu’ya<br>hoş geldiniz.</h1>
       </div>
-      <table>
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Misafir</th>
-            <th>Oda</th>
-            <th>Giriş</th>
-            <th>Çıkış</th>
-            <th>Kişi</th>
-            <th>Durum</th>
-          </tr>
-        </thead>
-        <tbody id="rezervasyonBody"></tbody>
-      </table>
-    </section>
-  </main>
-  <script src="app.js"></script>
+      <svg class="facade" aria-hidden="true" viewBox="0 0 600 270" fill="none" stroke="currentColor" stroke-width="1.4">
+        <defs>
+          <g id="arch"><path d="M0 90V29a29 29 0 0 1 58 0v61M6 90V29a23 23 0 0 1 46 0v61M6 29h46M29 6v84M12 13l17 16 17-16"/></g>
+          <g id="wing"><path d="M0 227V90h212v137M0 98h212M0 113h212"/><use href="#arch" x="18" y="137"/><use href="#arch" x="99" y="137"/></g>
+        </defs>
+        <circle cx="396" cy="67" r="48" fill="currentColor" fill-opacity=".1"/>
+        <path d="M0 227h600M0 237h600M157 248h286M135 261h330M190 227V71L300 11l110 60v156M190 71h220M190 79h220M185 65l115-63 115 63M222 227v-58a78 78 0 1 1 156 0v58M230 227v-58a70 70 0 1 1 140 0v58M244 227v-58a56 56 0 1 1 112 0v58M244 169h112M300 113v114M261 129l39 40 39-40"/>
+        <circle cx="300" cy="45" r="13"/><use href="#wing" x="-22"/><use href="#wing" transform="translate(622 0) scale(-1 1)"/>
+      </svg>
+    </aside>
+    <main class="access">
+      <div class="access-card">
+        <div class="tabs" aria-label="Hesap işlemleri">
+          <button type="button" data-action="login-tab" aria-pressed="true">Giriş yap</button>
+          <button type="button" data-action="register-tab" aria-pressed="false">Misafir kaydı</button>
+        </div>
+        <form id="loginForm">
+          <h2>Hesabınıza giriş yapın</h2>
+          <label>Kullanıcı adı<input name="username" id="username" autocomplete="username" required value="admin"></label>
+          <label>Parola<input name="password" id="password" type="password" autocomplete="current-password" required value="OtelDemo!26"></label>
+          <button class="primary" type="submit">Giriş yap <span aria-hidden="true">→</span></button>
+          <fieldset class="accounts">
+            <legend>Yerel demo hesapları</legend>
+            <button type="button" class="soft" data-action="demo" data-id="admin">Yönetici</button>
+            <button type="button" class="soft" data-action="demo" data-id="resepsiyon">Resepsiyon</button>
+            <button type="button" class="soft" data-action="demo" data-id="misafir">Misafir</button>
+          </fieldset>
+        </form>
+        <form id="registerForm" hidden></form>
+        <div id="loginResult" role="status"></div>
+      </div>
+    </main>
+  </div>
+  <div id="shell" hidden>
+    <aside class="sidebar">
+      <div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg> Avlu Otel</div>
+      <nav id="menu" aria-label="Panel sayfaları"></nav>
+      <div class="identity">
+        <div><strong id="user"></strong><small id="role"></small></div>
+        <button type="button" class="signout" data-action="logout">Oturumu kapat</button>
+      </div>
+    </aside>
+    <main class="workspace">
+      <header><div><div class="eyebrow" id="day"></div><h1 id="title" tabindex="-1"></h1></div>
+        <button class="outline" type="button" data-action="reload"><span aria-hidden="true">↻</span> Yenile</button>
+      </header>
+      <div id="result" role="status"></div>
+      <div id="content"></div>
+    </main>
+  </div>
+  <noscript>Otel panelini kullanmak için JavaScript’i etkinleştirin.</noscript>
 </body>
 </html>
