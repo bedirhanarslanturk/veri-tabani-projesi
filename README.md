@@ -18,7 +18,7 @@ MySQL Workbench üzerinden `sql/` klasöründeki dosyalar aşağıdaki sırayla 
 4. `sql/06_seed_data.sql` — Test amaçlı örnek verilerin eklenmesi
 5. `sql/07_queries.sql` — Raporlama, JOIN ve log kontrol sorguları
 6. `sql/08_procedures_views.sql` — Özet view ve stored procedure tanımları
-## Temiz Kurulum ve Son Kontrol (27 Aralık)
+## Temiz Kurulum ve Son Kontrol 
 
 ### 1. Veritabanı Kurulumu
 1. MySQL sunucusunu başlat ve şema/seed betiklerini sırayla çalıştır (`sql/09_transaction_checkout.sql`, `sql/10_seed_large.sql`).
