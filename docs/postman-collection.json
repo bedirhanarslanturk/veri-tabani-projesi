@@ -1,43 +1,4441 @@
 {
   "info": {
-    "name": "Otel Rezervasyon API",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "name": "Otel savunması • JWT, rezervasyon ve ödeme",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "## Kullanım\n\n1. Yalnızca yeni kurulmuş Prova (otel_savunma_prova2) açıkken koleksiyonu güncel Postman masaüstü uygulamasına aktarın. Savunma modunda çalıştırmayın. Varsayılan adres http://localhost:8081. Ortam seçmeden çalıştırın.\n\n2. Collection Runner ile bir yinelemede klasörleri sırayla çalıştırın. Girişler üç rolün JWT değerini otomatik kaydeder. 401, 403 ve 409 doğrulamaları beklenen hata senaryolarıdır.\n\n3. Rezervasyon testi ileri bir tarih ve müsait oda seçer, bir kayıt açar, çakışmayı doğrular ve yalnızca o kaydı iptal eder. İptal kaydı ve işlem günlüğü kalır. Aynı anda başka bir test çalıştırmayın.\n\n4. Çıkış testi için 1 numaralı konaklama açık ve borçlu olmalıdır. 0 TL gönderilir. Önceki ve sonraki ödeme sayısı, günlük sayısı, çıkış zamanı, durumlar ve tutarlar karşılaştırılır.\n\n5. 06. klasör varsayılan olarak kapalıdır. Örnek ödemeyi gerçekten kaydetmek için koleksiyon değişkeni commitOnayi değerini ONAYLA yapıp koleksiyonu baştan çalıştırın. Başarılı geri alma testi gerekir. Bu işlem 1 numaralı konaklamayı kapatır. Tekrarlamak için yeni bir örnek kurulum gerekir. Sonrasında commitOnayi değerini KAPALI tutun.\n\n6. 07. klasörü çalıştırmak için yazmaOnayi değerini ONAYLA yapın. Yönetim testleri kendi kayıtlarını ekler, günceller ve siler. Test kullanıcısı, rezervasyonu, konaklaması ve ek hizmet kaydı veritabanında kalır. Prova için ayrılmış, yeni kurulan bir veritabanı kullanın. Sonrasında onayları kapatın.\n\n7. Kullanılan oturum değerlerini paylaşmayın. Dışa aktarmadan önce JWT değerlerini temizleyin."
   },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "type": "string",
+      "value": "http://localhost:8081",
+      "description": "Yalnızca yerel Prova (otel_savunma_prova2) uygulaması"
+    },
+    {
+      "key": "demoParola",
+      "type": "string",
+      "value": "OtelDemo!26",
+      "description": "Örnek kurulumdaki üç yerel hesap için"
+    },
+    {
+      "key": "commitOnayi",
+      "type": "string",
+      "value": "KAPALI",
+      "description": "ONAYLA girilirse 06. klasör 1 numaralı konaklamayı kapatır ve örnek ödeme kaydeder."
+    },
+    {
+      "key": "yazmaOnayi",
+      "type": "string",
+      "value": "KAPALI",
+      "description": "ONAYLA girilirse 07. klasör yönetim, üyelik, giriş ve hizmet testlerini çalıştırır. Yalnızca tek kullanımlık örnek veritabanında deneyin."
+    },
+    {
+      "key": "adminJWT",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "resepsiyonJWT",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "misafirJWT",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "giris",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cikis",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "odaId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rezervasyonId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "raporYil",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "raporAy",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rezAsama",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "hesapOnce",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "retNedeni",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "onayZamani",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "odemeAsama",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1):(8081|18081|18082)$/.test(pm.variables.get('baseUrl'))) {",
+          "  console.warn('Yalnızca yerel test uygulamasına izin verilir.');",
+          "  pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    }
+  ],
   "item": [
     {
-      "name": "Login (JWT)",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "http://localhost:8080/api/auth/login",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"username\": \"admin\",\n  \"role\": \"ADMIN\"\n}"
+      "name": "01  Giriş ve yetki sınırları",
+      "description": "JWT olmadan erişim, hatalı parola, üç ayrı oturum ve roller arası erişim kısıtları.",
+      "item": [
+        {
+          "name": "Oturumsuz istek reddedilir",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/rezervasyonlar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "rezervasyonlar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "['adminJWT','resepsiyonJWT','misafirJWT','rezAsama','odemeAsama','rezervasyonId','onayZamani','hesapOnce','retNedeni','odaId'].forEach(k => pm.collectionVariables.set(k, ''));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 • Oturumsuz istek reddedilir\", function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.hata).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Hatalı parolayla giriş reddedilir",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"misafir\",\n  \"password\": \"gecersiz-ornek\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 • Hatalı parolayla giriş reddedilir\", function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.hata).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "admin hesabıyla giriş",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"{{demoParola}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('adminJWT', '');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • admin hesabıyla giriş\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.username).to.eql('admin');",
+                  "  pm.expect(veri.role).to.eql('ADMIN');",
+                  "  pm.expect(veri.token).to.be.a('string');",
+                  "  pm.expect(veri.token.split('.')).to.have.lengthOf(3);",
+                  "  pm.collectionVariables.set('adminJWT', veri.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "resepsiyon hesabıyla giriş",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"resepsiyon\",\n  \"password\": \"{{demoParola}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('resepsiyonJWT', '');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • resepsiyon hesabıyla giriş\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.username).to.eql('resepsiyon');",
+                  "  pm.expect(veri.role).to.eql('RESEPSIYONIST');",
+                  "  pm.expect(veri.token).to.be.a('string');",
+                  "  pm.expect(veri.token.split('.')).to.have.lengthOf(3);",
+                  "  pm.collectionVariables.set('resepsiyonJWT', veri.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "misafir hesabıyla giriş",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"misafir\",\n  \"password\": \"{{demoParola}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('misafirJWT', '');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • misafir hesabıyla giriş\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.username).to.eql('misafir');",
+                  "  pm.expect(veri.role).to.eql('MISAFIR');",
+                  "  pm.expect(veri.token).to.be.a('string');",
+                  "  pm.expect(veri.token.split('.')).to.have.lengthOf(3);",
+                  "  pm.collectionVariables.set('misafirJWT', veri.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Misafir tüm rezervasyonları göremez",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{misafirJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/rezervasyonlar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "rezervasyonlar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 • Misafir tüm rezervasyonları göremez\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.hata).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Resepsiyon personel yönetimine giremez",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/personel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "personel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 • Resepsiyon personel yönetimine giremez\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.hata).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Yönetici misafir hesabı yerine geçemez",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/misafir/rezervasyonlar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "misafir",
+                "rezervasyonlar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 • Yönetici misafir hesabı yerine geçemez\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.hata).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Misafir yalnız kendi kayıtlarını görür",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{misafirJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/misafir/rezervasyonlar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "misafir",
+                "rezervasyonlar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Misafir yalnız kendi kayıtlarını görür\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.length).to.be.above(0);",
+                  "  pm.expect(veri[0]).to.include.all.keys([\"misafir_id\",\"rezervasyon_id\",\"durum\"]);",
+                  "  pm.expect(veri.every(r => Number(r.misafir_id) === 1)).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
         }
-      }
+      ]
     },
     {
-      "name": "Rezervasyon Listele",
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-        "url": "http://localhost:8080/api/resepsiyon/rezervasyonlar"
-      }
+      "name": "02  Görünümler ve oda bilgileri",
+      "description": "Üç SQL görünümü, resepsiyon kayıtları ve ortak kataloglar.",
+      "item": [
+        {
+          "name": "Oda tipleri",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{misafirJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/oda-tipleri",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "oda-tipleri"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Oda tipleri\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.length).to.be.above(0);",
+                  "  pm.expect(veri[0]).to.include.all.keys([\"oda_tipi_id\",\"tip_adi\",\"kapasite\",\"temel_fiyat\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Ek hizmetler",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{misafirJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/hizmetler",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "hizmetler"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Ek hizmetler\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.length).to.be.above(0);",
+                  "  pm.expect(veri[0]).to.include.all.keys([\"ek_hizmet_id\",\"hizmet_adi\",\"birim_fiyat\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Tüm rezervasyonlar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/rezervasyonlar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "rezervasyonlar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Tüm rezervasyonlar\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.length).to.be.above(0);",
+                  "  pm.expect(veri[0]).to.include.all.keys([\"rezervasyon_id\",\"misafir_id\",\"durum\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "v_aktif_konaklama_ozeti",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/aktif",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "aktif"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • v_aktif_konaklama_ozeti\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.every(r => r.gercek_cikis_zamani === null)).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "v_bugun_giris_cikis",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/bugun",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "bugun"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • v_bugun_giris_cikis\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.every(r => ['Giriş','Çıkış'].includes(r.islem))).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "v_oda_durumu",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/odalar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "odalar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • v_oda_durumu\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.length).to.be.above(0);",
+                  "  pm.expect(veri[0]).to.include.all.keys([\"oda_id\",\"oda_numarasi\",\"kapasite\",\"durum\",\"temizlik_durumu\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "İşlem günlüğü",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/loglar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "loglar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • İşlem günlüğü\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.length).to.be.above(0);",
+                  "  pm.expect(veri[0]).to.include.all.keys([\"log_id\",\"tablo_adi\",\"islem_turu\",\"kayit_id\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
     },
     {
-      "name": "Rezervasyon Olustur (Cakisma Testi)",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{token}}" }
-        ],
-        "url": "http://localhost:8080/api/resepsiyon/rezervasyonlar",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"misafir_id\": 1,\n  \"oda_id\": 1,\n  \"giris_tarihi\": \"2026-12-27\",\n  \"cikis_tarihi\": \"2026-12-29\",\n  \"kisi_sayisi\": 2\n}"
+      "name": "03  Rezervasyon, çakışma ve iptal",
+      "description": "Her çalışmada 35–360 gün sonrasına iki gece seçilir. İlk istek boş oda bulursa misafir bir rezervasyon açar. Resepsiyon aynı günlere ikinci bir kayıt ekleyemez. Son adımlar örnek kaydı iptal eder.",
+      "item": [
+        {
+          "name": "sp_musait_odalari_getir ile iki kişilik oda bul",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{misafirJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/musait-odalar?giris={{giris}}&cikis={{cikis}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "musait-odalar"
+              ],
+              "query": [
+                {
+                  "key": "giris",
+                  "value": "{{giris}}"
+                },
+                {
+                  "key": "cikis",
+                  "value": "{{cikis}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('rezAsama', '');",
+                  "pm.collectionVariables.set('odaId', '');",
+                  "pm.collectionVariables.set('rezervasyonId', '');",
+                  "const gun = 35 + Math.floor(Math.random() * 326);",
+                  "const bugun = Date.now() + 3 * 3600000;",
+                  "const tarih = n => new Date(bugun + n * 86400000).toISOString().slice(0, 10);",
+                  "pm.collectionVariables.set('giris', tarih(gun));",
+                  "pm.collectionVariables.set('cikis', tarih(gun + 2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • sp_musait_odalari_getir ile iki kişilik oda bul\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  const adaylar = veri.filter(o => Number(o.kapasite) >= 2 && Number(o.gecelik_fiyat) > 0);",
+                  "  pm.expect(adaylar.length, 'İki kişilik boş oda bulunamadı').to.be.above(0);",
+                  "  const oda = adaylar[Math.floor(Math.random() * adaylar.length)];",
+                  "  pm.collectionVariables.set('odaId', String(oda.oda_id));",
+                  "  pm.collectionVariables.set('rezAsama', 'musait');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Misafir rezervasyon oluşturur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{misafirJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/misafir/rezervasyonlar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "misafir",
+                "rezervasyonlar"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oda_id\": {{odaId}},\n  \"giris_tarihi\": \"{{giris}}\",\n  \"cikis_tarihi\": \"{{cikis}}\",\n  \"kisi_sayisi\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('rezAsama') !== 'musait') {",
+                  "  console.warn('Önce bir önceki adımı başarıyla tamamlayın.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 • Misafir rezervasyon oluşturur\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string');",
+                  "  pm.collectionVariables.set('rezAsama', 'olustu');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Yeni rezervasyonun kimliğini kaydet",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{misafirJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/misafir/rezervasyonlar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "misafir",
+                "rezervasyonlar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('rezAsama') !== 'olustu') {",
+                  "  console.warn('Önce bir önceki adımı başarıyla tamamlayın.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Yeni rezervasyonun kimliğini kaydet\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  const cv = pm.collectionVariables;",
+                  "  const kayitlar = veri.filter(r => String(r.oda_id) === cv.get('odaId') && Number(r.misafir_id) === 1 && r.durum === 'onayli' && r.giris_tarihi === cv.get('giris') && r.cikis_tarihi === cv.get('cikis'));",
+                  "  pm.expect(kayitlar, 'Tek bir yeni rezervasyon bulunmalı').to.have.lengthOf(1);",
+                  "  cv.set('rezervasyonId', String(kayitlar[0].rezervasyon_id));",
+                  "  pm.collectionVariables.set('rezAsama', 'bulundu');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Resepsiyon aynı odayı tekrar ayıramaz",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/rezervasyonlar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "rezervasyonlar"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"misafir_id\": 1,\n  \"oda_id\": {{odaId}},\n  \"giris_tarihi\": \"{{giris}}\",\n  \"cikis_tarihi\": \"{{cikis}}\",\n  \"kisi_sayisi\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('rezAsama') !== 'bulundu') {",
+                  "  console.warn('Önce bir önceki adımı başarıyla tamamlayın.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 • Resepsiyon aynı odayı tekrar ayıramaz\", function () {",
+                  "  pm.response.to.have.status(409);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.hata).to.be.a('string').and.not.empty;",
+                  "  pm.expect(veri.hata).to.match(/çakış|oda dolu/i);",
+                  "  pm.collectionVariables.set('rezAsama', 'cakisma');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Çakışma ikinci kayıt üretmedi",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/rezervasyonlar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "rezervasyonlar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('rezAsama') !== 'cakisma') {",
+                  "  console.warn('Önce bir önceki adımı başarıyla tamamlayın.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Çakışma ikinci kayıt üretmedi\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  const cv = pm.collectionVariables;",
+                  "  const kayitlar = veri.filter(r => String(r.oda_id) === cv.get('odaId') && Number(r.misafir_id) === 1 && r.durum === 'onayli' && r.giris_tarihi === cv.get('giris') && r.cikis_tarihi === cv.get('cikis'));",
+                  "  pm.expect(kayitlar, 'Tek bir yeni rezervasyon bulunmalı').to.have.lengthOf(1);",
+                  "  pm.expect(String(kayitlar[0].rezervasyon_id)).to.eql(cv.get('rezervasyonId'));",
+                  "  pm.collectionVariables.set('rezAsama', 'dogrulandi');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Oda müsait listesinden çıktı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{misafirJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/musait-odalar?giris={{giris}}&cikis={{cikis}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "musait-odalar"
+              ],
+              "query": [
+                {
+                  "key": "giris",
+                  "value": "{{giris}}"
+                },
+                {
+                  "key": "cikis",
+                  "value": "{{cikis}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('rezAsama') !== 'dogrulandi') {",
+                  "  console.warn('Önce bir önceki adımı başarıyla tamamlayın.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Oda müsait listesinden çıktı\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.some(o => String(o.oda_id) === pm.collectionVariables.get('odaId'))).to.equal(false);",
+                  "  pm.collectionVariables.set('rezAsama', 'ayrildi');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Yalnız yeni rezervasyonu iptal et",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{misafirJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/misafir/rezervasyonlar/{{rezervasyonId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "misafir",
+                "rezervasyonlar",
+                "{{rezervasyonId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('rezAsama') !== 'ayrildi') {",
+                  "  console.warn('Önce bir önceki adımı başarıyla tamamlayın.');",
+                  "  pm.execution.skipRequest();",
+                  "}",
+                  "if (pm.variables.get('rezervasyonId') !== pm.collectionVariables.get('rezervasyonId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Yalnız yeni rezervasyonu iptal et\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string');",
+                  "  pm.collectionVariables.set('rezAsama', 'iptal');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Oda yeniden müsait",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{misafirJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/musait-odalar?giris={{giris}}&cikis={{cikis}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "musait-odalar"
+              ],
+              "query": [
+                {
+                  "key": "giris",
+                  "value": "{{giris}}"
+                },
+                {
+                  "key": "cikis",
+                  "value": "{{cikis}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('rezAsama') !== 'iptal') {",
+                  "  console.warn('Önce bir önceki adımı başarıyla tamamlayın.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Oda yeniden müsait\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.some(o => String(o.oda_id) === pm.collectionVariables.get('odaId'))).to.equal(true);",
+                  "  pm.collectionVariables.set('rezAsama', 'bitti');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
         }
-      }
+      ]
+    },
+    {
+      "name": "04  Aylık rapor ve yönetici kaynakları",
+      "description": "sp_aylik_rapor için yıl ve ay otomatik seçilir. Yönetim tablolarına yalnızca okuma istekleri gönderilir.",
+      "item": [
+        {
+          "name": "sp_aylik_rapor ile bu ayın özeti",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/rapor?yil={{raporYil}}&ay={{raporAy}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "rapor"
+              ],
+              "query": [
+                {
+                  "key": "yil",
+                  "value": "{{raporYil}}"
+                },
+                {
+                  "key": "ay",
+                  "value": "{{raporAy}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const tarih = new Date(Date.now() + 3 * 3600000);",
+                  "pm.collectionVariables.set('raporYil', String(tarih.getUTCFullYear()));",
+                  "pm.collectionVariables.set('raporAy', String(tarih.getUTCMonth() + 1));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • sp_aylik_rapor ile bu ayın özeti\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.include.all.keys([\"yil\",\"ay\",\"rezervasyon_sayisi\",\"iptal_sayisi\",\"konaklama_sayisi\",\"odeme_sayisi\",\"toplam_gelir\",\"doluluk_orani\"]);",
+                  "  pm.expect(Number(veri.yil)).to.eql(Number(pm.collectionVariables.get('raporYil')));",
+                  "  pm.expect(Number(veri.ay)).to.eql(Number(pm.collectionVariables.get('raporAy')));",
+                  "  pm.expect(Number(veri.doluluk_orani)).to.be.within(0, 100);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Odalar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/odalar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "odalar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Odalar\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.length).to.be.above(0);",
+                  "  pm.expect(veri[0]).to.include.all.keys([\"oda_id\",\"oda_numarasi\",\"kat\",\"oda_tipi_id\",\"durum\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Oda tipleri",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/oda-tipleri",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "oda-tipleri"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Oda tipleri\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.length).to.be.above(0);",
+                  "  pm.expect(veri[0]).to.include.all.keys([\"oda_tipi_id\",\"tip_adi\",\"kapasite\",\"temel_fiyat\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Sezon fiyatları",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/sezon-fiyatlari",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "sezon-fiyatlari"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Sezon fiyatları\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.length).to.be.above(0);",
+                  "  pm.expect(veri[0]).to.include.all.keys([\"sezon_fiyat_id\",\"oda_tipi_id\",\"baslangic_tarihi\",\"bitis_tarihi\",\"gecelik_fiyat\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Ek hizmetler",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ek-hizmetler",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ek-hizmetler"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Ek hizmetler\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.length).to.be.above(0);",
+                  "  pm.expect(veri[0]).to.include.all.keys([\"ek_hizmet_id\",\"hizmet_adi\",\"birim_fiyat\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Personel",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/personel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "personel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Personel\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  pm.expect(veri.length).to.be.above(0);",
+                  "  pm.expect(veri[0]).to.include.all.keys([\"personel_id\",\"ad\",\"soyad\",\"gorev\",\"ise_giris_tarihi\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05  Çıkış hatası ve ROLLBACK",
+      "description": "1 numaralı konaklamanın çıkış işlemi 0 TL ile reddedilir. Önceki ve sonraki ödeme, günlük ve tutar alanları tek tek karşılaştırılır.",
+      "item": [
+        {
+          "name": "sp_konaklama_toplam_tutar ile ilk durumu kaydet",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/hesap/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "hesap",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('odemeAsama', '');",
+                  "pm.collectionVariables.set('onayZamani', '');",
+                  "pm.collectionVariables.set('hesapOnce', '');",
+                  "pm.collectionVariables.set('retNedeni', '');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • sp_konaklama_toplam_tutar ile ilk durumu kaydet\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.include.all.keys([\"konaklama_id\",\"odeme_sayisi\",\"log_sayisi\",\"gercek_cikis_zamani\",\"oda_durumu\",\"rezervasyon_durumu\",\"gece_sayisi\",\"oda_toplam\",\"ek_hizmet_toplam\",\"genel_toplam\",\"odenen_tutar\",\"kalan_tutar\"]);",
+                  "  pm.expect(Number(veri.konaklama_id)).to.equal(1);",
+                  "  pm.expect(veri.gercek_cikis_zamani, 'Örnek konaklama daha önce kapatılmış').to.equal(null);",
+                  "  pm.expect(veri.rezervasyon_durumu).to.equal('onayli');",
+                  "  pm.expect(veri.oda_durumu).to.equal('dolu');",
+                  "  pm.expect(Number(veri.kalan_tutar)).to.be.above(0);",
+                  "  const kurus = n => Math.round(Number(n) * 100);",
+                  "  pm.expect(kurus(veri.oda_toplam) + kurus(veri.ek_hizmet_toplam)).to.eql(kurus(veri.genel_toplam));",
+                  "  pm.expect(kurus(veri.genel_toplam) - kurus(veri.odenen_tutar)).to.eql(kurus(veri.kalan_tutar));",
+                  "  pm.collectionVariables.set('hesapOnce', JSON.stringify(veri));",
+                  "  pm.collectionVariables.set('odemeAsama', 'acik');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "sp_checkout_islemi geçersiz tutarı reddeder",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "checkout"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"konaklama_id\": 1,\n  \"odeme_tutar\": 0,\n  \"odeme_turu\": \"nakit\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('odemeAsama') !== 'acik') {",
+                  "  console.warn('Önce bir önceki adımı başarıyla tamamlayın.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 • sp_checkout_islemi geçersiz tutarı reddeder\", function () {",
+                  "  pm.response.to.have.status(409);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.hata).to.be.a('string').and.not.empty;",
+                  "  pm.expect(veri.hata).to.match(/kalan borçla eşleşmiyor/i);",
+                  "  pm.collectionVariables.set('retNedeni', veri.hata);",
+                  "  pm.collectionVariables.set('odemeAsama', 'reddedildi');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Ödeme, log sayısı, oda, rezervasyon ve bakiye değişmedi",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/hesap/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "hesap",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('odemeAsama') !== 'reddedildi') {",
+                  "  console.warn('Önce bir önceki adımı başarıyla tamamlayın.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Ödeme, log sayısı, oda, rezervasyon ve bakiye değişmedi\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.include.all.keys([\"konaklama_id\",\"odeme_sayisi\",\"log_sayisi\",\"gercek_cikis_zamani\",\"oda_durumu\",\"rezervasyon_durumu\",\"gece_sayisi\",\"oda_toplam\",\"ek_hizmet_toplam\",\"genel_toplam\",\"odenen_tutar\",\"kalan_tutar\"]);",
+                  "  const once = JSON.parse(pm.collectionVariables.get('hesapOnce'));",
+                  "  for (const alan of [\"konaklama_id\",\"odeme_sayisi\",\"log_sayisi\",\"gercek_cikis_zamani\",\"oda_durumu\",\"rezervasyon_durumu\",\"gece_sayisi\",\"oda_toplam\",\"ek_hizmet_toplam\",\"genel_toplam\",\"odenen_tutar\",\"kalan_tutar\"]) {",
+                  "    pm.expect(veri[alan], alan + ' değişmemeli').to.eql(once[alan]);",
+                  "  }",
+                  "  console.info('ROLLBACK doğrulandı', { odemeOnce: once.odeme_sayisi, odemeSonra: veri.odeme_sayisi, logOnce: once.log_sayisi, logSonra: veri.log_sayisi, kalan: veri.kalan_tutar });",
+                  "  pm.collectionVariables.set('onayZamani', String(Date.now()));",
+                  "  pm.collectionVariables.set('odemeAsama', 'rollback');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06  İSTEĞE BAĞLI • Gerçek ödeme ve COMMIT",
+      "description": "Varsayılan olarak atlanır. Yalnızca yeni kurulmuş Prova (otel_savunma_prova2) şemasında çalıştırın. commitOnayi = ONAYLA seçildiğinde ve ROLLBACK doğrulaması son 10 dakikada geçtiğinde kalan borcun tamamı ödenir. 1 numaralı konaklama kalıcı olarak kapatılır. Koleksiyondaki onay sıfırlanır. Ortam değişkenini kullanıyorsanız çalıştırdıktan sonra kaldırın.",
+      "item": [
+        {
+          "name": "Son kontrol • hesap hâlâ aynı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/hesap/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "hesap",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const cv = pm.collectionVariables;",
+                  "const gecen = Date.now() - Number(cv.get('onayZamani'));",
+                  "if (pm.variables.get('commitOnayi') !== 'ONAYLA' || !(gecen >= 0 && gecen < 600000)) {",
+                  "  console.info('COMMIT kapalı veya doğrulama süresi doldu.');",
+                  "  pm.execution.skipRequest();",
+                  "}",
+                  "if (pm.collectionVariables.get('odemeAsama') !== 'rollback') {",
+                  "  console.warn('Önce bir önceki adımı başarıyla tamamlayın.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Son kontrol • hesap hâlâ aynı\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.include.all.keys([\"konaklama_id\",\"odeme_sayisi\",\"log_sayisi\",\"gercek_cikis_zamani\",\"oda_durumu\",\"rezervasyon_durumu\",\"gece_sayisi\",\"oda_toplam\",\"ek_hizmet_toplam\",\"genel_toplam\",\"odenen_tutar\",\"kalan_tutar\"]);",
+                  "  const once = JSON.parse(pm.collectionVariables.get('hesapOnce'));",
+                  "  for (const alan of [\"konaklama_id\",\"odeme_sayisi\",\"log_sayisi\",\"gercek_cikis_zamani\",\"oda_durumu\",\"rezervasyon_durumu\",\"gece_sayisi\",\"oda_toplam\",\"ek_hizmet_toplam\",\"genel_toplam\",\"odenen_tutar\",\"kalan_tutar\"]) {",
+                  "    pm.expect(veri[alan], alan + ' değişmemeli').to.eql(once[alan]);",
+                  "  }",
+                  "  pm.collectionVariables.set('odemeAsama', 'onayli');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Kalan borcu öde ve konaklamayı kapat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "checkout"
+              ]
+            },
+            "description": "Bu istek açık konaklamayı kapatır. Yalnızca örnek veritabanındaki 1 numaralı konaklama için bir kez yapılır.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"konaklama_id\": 1,\n  \"odeme_tutar\": {{onayliTutar}},\n  \"odeme_turu\": \"nakit\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const cv = pm.collectionVariables;",
+                  "const gecen = Date.now() - Number(cv.get('onayZamani'));",
+                  "if (pm.variables.get('commitOnayi') !== 'ONAYLA' || !(gecen >= 0 && gecen < 600000)) {",
+                  "  console.info('COMMIT kapalı veya doğrulama süresi doldu.');",
+                  "  pm.execution.skipRequest();",
+                  "}",
+                  "if (pm.collectionVariables.get('odemeAsama') !== 'onayli') {",
+                  "  console.warn('Önce bir önceki adımı başarıyla tamamlayın.');",
+                  "  pm.execution.skipRequest();",
+                  "}",
+                  "const once = JSON.parse(cv.get('hesapOnce'));",
+                  "const tutar = Number(once.kalan_tutar);",
+                  "if (Number(once.konaklama_id) !== 1 || once.gercek_cikis_zamani !== null || !Number.isFinite(tutar) || tutar <= 0) pm.execution.skipRequest();",
+                  "cv.set('commitOnayi', 'KAPALI');",
+                  "cv.set('odemeAsama', 'gonderildi');",
+                  "cv.set('onayZamani', '');",
+                  "pm.variables.set('onayliTutar', tutar.toFixed(2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Kalan borcu öde ve konaklamayı kapat\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string');",
+                  "  pm.collectionVariables.set('odemeAsama', 'odendi');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "COMMIT doğrulaması • yeni ödeme ve iki log",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/hesap/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "hesap",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('odemeAsama') !== 'odendi') {",
+                  "  console.warn('Önce bir önceki adımı başarıyla tamamlayın.');",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • COMMIT doğrulaması • yeni ödeme ve iki log\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.include.all.keys([\"konaklama_id\",\"odeme_sayisi\",\"log_sayisi\",\"gercek_cikis_zamani\",\"oda_durumu\",\"rezervasyon_durumu\",\"gece_sayisi\",\"oda_toplam\",\"ek_hizmet_toplam\",\"genel_toplam\",\"odenen_tutar\",\"kalan_tutar\"]);",
+                  "  const once = JSON.parse(pm.collectionVariables.get('hesapOnce'));",
+                  "  pm.expect(Number(veri.odeme_sayisi)).to.equal(Number(once.odeme_sayisi) + 1);",
+                  "  pm.expect(Number(veri.log_sayisi)).to.equal(Number(once.log_sayisi) + 2);",
+                  "  pm.expect(Number(veri.kalan_tutar)).to.equal(0);",
+                  "  pm.expect(Number(veri.odenen_tutar)).to.equal(Number(once.genel_toplam));",
+                  "  pm.expect(veri.gercek_cikis_zamani).not.to.equal(null);",
+                  "  pm.expect(veri.rezervasyon_durumu).to.equal('tamamlandi');",
+                  "  pm.expect(veri.oda_durumu).to.equal('temizlikte');",
+                  "  pm.collectionVariables.set('odemeAsama', 'bitti');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07  İSTEĞE BAĞLI • Yönetim, üyelik, check-in ve hizmet",
+      "description": "Tüm koleksiyonu sırayla çalıştırın. yazmaOnayi = ONAYLA gerekir. Yalnızca yeni kurulmuş Prova (otel_savunma_prova2) şemasında çalıştırın. Eklenen yönetim kayıtları test sonunda silinir. Yeni misafir hesabı, rezervasyon, konaklama ve hizmet kaydı korunur. Bu klasör 1 numaralı konaklamaya dokunmaz.",
+      "item": [
+        {
+          "name": "Oda tipi ekle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/oda-tipleri",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "oda-tipleri"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tip_adi\": \"Prova {{provaKod}}\",\n  \"kapasite\": 2,\n  \"aciklama\": \"Geçici tip\",\n  \"temel_fiyat\": 1250\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('yazmaOnayi') !== 'ONAYLA' || !pm.collectionVariables.get('adminJWT') || !pm.collectionVariables.get('resepsiyonJWT')) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);",
+                  "pm.collectionVariables.set('yazmaOnayi', 'KAPALI');",
+                  "pm.variables.set('provaKod', pm.variables.replaceIn('{{$guid}}').slice(0, 8));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 • Oda tipi ekle\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.expect(veri.oda_tipi_id).to.be.a('number').above(0);",
+                  "  pm.variables.set('provaTipId', veri.oda_tipi_id);",
+                  "  pm.variables.set('provaAdim', 1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Oda tipi güncelle",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/oda-tipleri/{{provaTipId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "oda-tipleri",
+                "{{provaTipId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tip_adi\": \"Prova {{provaKod}}\",\n  \"kapasite\": 2,\n  \"aciklama\": \"Geçici tip\",\n  \"temel_fiyat\": 1500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 1) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Oda tipi güncelle\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('provaAdim', 2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Oda tipi değişikliğini doğrula",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/oda-tipleri",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "oda-tipleri"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 2) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Oda tipi değişikliğini doğrula\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  const kayit = veri.find(x => x.oda_tipi_id === Number(pm.variables.get('provaTipId')));",
+                  "  pm.expect(kayit).to.be.an('object');",
+                  "  pm.expect(kayit.temel_fiyat).to.eql(1500);",
+                  "  pm.variables.set('provaAdim', 3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Oda ekle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/odalar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "odalar"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oda_numarasi\": \"P{{provaKod}}\",\n  \"kat\": 3,\n  \"oda_tipi_id\": {{provaTipId}},\n  \"durum\": \"musait\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 3) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 • Oda ekle\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.expect(veri.oda_id).to.be.a('number').above(0);",
+                  "  pm.variables.set('provaOdaId', veri.oda_id);",
+                  "  pm.variables.set('provaAdim', 4);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Oda güncelle",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/odalar/{{provaOdaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "odalar",
+                "{{provaOdaId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oda_numarasi\": \"P{{provaKod}}\",\n  \"kat\": 3,\n  \"oda_tipi_id\": {{provaTipId}},\n  \"durum\": \"bakimda\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 4) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Oda güncelle\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('provaAdim', 5);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Oda değişikliğini doğrula",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/odalar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "odalar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 5) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Oda değişikliğini doğrula\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  const kayit = veri.find(x => x.oda_id === Number(pm.variables.get('provaOdaId')));",
+                  "  pm.expect(kayit).to.be.an('object');",
+                  "  pm.expect(kayit.durum).to.eql(\"bakimda\");",
+                  "  pm.variables.set('provaAdim', 6);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Sezon fiyatı ekle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/sezon-fiyatlari",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "sezon-fiyatlari"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oda_tipi_id\": {{provaTipId}},\n  \"baslangic_tarihi\": \"2035-07-01\",\n  \"bitis_tarihi\": \"2035-07-31\",\n  \"gecelik_fiyat\": 1750\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 6) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 • Sezon fiyatı ekle\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.expect(veri.sezon_fiyat_id).to.be.a('number').above(0);",
+                  "  pm.variables.set('provaSezonId', veri.sezon_fiyat_id);",
+                  "  pm.variables.set('provaAdim', 7);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Sezon fiyatı güncelle",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/sezon-fiyatlari/{{provaSezonId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "sezon-fiyatlari",
+                "{{provaSezonId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oda_tipi_id\": {{provaTipId}},\n  \"baslangic_tarihi\": \"2035-07-01\",\n  \"bitis_tarihi\": \"2035-07-31\",\n  \"gecelik_fiyat\": 1900\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 7) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Sezon fiyatı güncelle\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('provaAdim', 8);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Sezon fiyatı değişikliğini doğrula",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/sezon-fiyatlari",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "sezon-fiyatlari"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 8) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Sezon fiyatı değişikliğini doğrula\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  const kayit = veri.find(x => x.sezon_fiyat_id === Number(pm.variables.get('provaSezonId')));",
+                  "  pm.expect(kayit).to.be.an('object');",
+                  "  pm.expect(kayit.gecelik_fiyat).to.eql(1900);",
+                  "  pm.variables.set('provaAdim', 9);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Ek hizmet ekle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ek-hizmetler",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ek-hizmetler"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hizmet_adi\": \"Deneme {{provaKod}}\",\n  \"birim_fiyat\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 9) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 • Ek hizmet ekle\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.expect(veri.ek_hizmet_id).to.be.a('number').above(0);",
+                  "  pm.variables.set('provaEkId', veri.ek_hizmet_id);",
+                  "  pm.variables.set('provaAdim', 10);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Ek hizmet güncelle",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ek-hizmetler/{{provaEkId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ek-hizmetler",
+                "{{provaEkId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hizmet_adi\": \"Deneme {{provaKod}}\",\n  \"birim_fiyat\": 75\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 10) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Ek hizmet güncelle\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('provaAdim', 11);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Ek hizmet değişikliğini doğrula",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ek-hizmetler",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ek-hizmetler"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 11) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Ek hizmet değişikliğini doğrula\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  const kayit = veri.find(x => x.ek_hizmet_id === Number(pm.variables.get('provaEkId')));",
+                  "  pm.expect(kayit).to.be.an('object');",
+                  "  pm.expect(kayit.birim_fiyat).to.eql(75);",
+                  "  pm.variables.set('provaAdim', 12);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Personel ekle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/personel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "personel"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ad\": \"Test\",\n  \"soyad\": \"Prova{{provaKod}}\",\n  \"gorev\": \"resepsiyon\",\n  \"ise_giris_tarihi\": \"2024-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 12) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 • Personel ekle\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.expect(veri.personel_id).to.be.a('number').above(0);",
+                  "  pm.variables.set('provaPersonelId', veri.personel_id);",
+                  "  pm.variables.set('provaAdim', 13);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Personel güncelle",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/personel/{{provaPersonelId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "personel",
+                "{{provaPersonelId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ad\": \"Test\",\n  \"soyad\": \"Prova{{provaKod}}\",\n  \"gorev\": \"kat_gorevlisi\",\n  \"ise_giris_tarihi\": \"2024-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 13) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Personel güncelle\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('provaAdim', 14);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Personel değişikliğini doğrula",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/personel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "personel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 14) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Personel değişikliğini doğrula\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  const kayit = veri.find(x => x.personel_id === Number(pm.variables.get('provaPersonelId')));",
+                  "  pm.expect(kayit).to.be.an('object');",
+                  "  pm.expect(kayit.gorev).to.eql(\"kat_gorevlisi\");",
+                  "  pm.variables.set('provaAdim', 15);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Personel sil",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/personel/{{provaPersonelId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "personel",
+                "{{provaPersonelId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 15) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Personel sil\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('provaAdim', 16);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Personel silindiğini doğrula",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/personel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "personel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 16) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Personel silindiğini doğrula\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  const kayit = veri.find(x => x.personel_id === Number(pm.variables.get('provaPersonelId')));",
+                  "  pm.expect(kayit).to.be.undefined;",
+                  "  pm.variables.set('provaAdim', 17);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Ek hizmet sil",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ek-hizmetler/{{provaEkId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ek-hizmetler",
+                "{{provaEkId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 17) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Ek hizmet sil\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('provaAdim', 18);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Ek hizmet silindiğini doğrula",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ek-hizmetler",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ek-hizmetler"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 18) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Ek hizmet silindiğini doğrula\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  const kayit = veri.find(x => x.ek_hizmet_id === Number(pm.variables.get('provaEkId')));",
+                  "  pm.expect(kayit).to.be.undefined;",
+                  "  pm.variables.set('provaAdim', 19);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Sezon fiyatı sil",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/sezon-fiyatlari/{{provaSezonId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "sezon-fiyatlari",
+                "{{provaSezonId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 19) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Sezon fiyatı sil\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('provaAdim', 20);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Sezon fiyatı silindiğini doğrula",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/sezon-fiyatlari",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "sezon-fiyatlari"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 20) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Sezon fiyatı silindiğini doğrula\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  const kayit = veri.find(x => x.sezon_fiyat_id === Number(pm.variables.get('provaSezonId')));",
+                  "  pm.expect(kayit).to.be.undefined;",
+                  "  pm.variables.set('provaAdim', 21);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Oda sil",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/odalar/{{provaOdaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "odalar",
+                "{{provaOdaId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 21) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Oda sil\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('provaAdim', 22);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Oda silindiğini doğrula",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/odalar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "odalar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 22) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Oda silindiğini doğrula\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  const kayit = veri.find(x => x.oda_id === Number(pm.variables.get('provaOdaId')));",
+                  "  pm.expect(kayit).to.be.undefined;",
+                  "  pm.variables.set('provaAdim', 23);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Oda tipi sil",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/oda-tipleri/{{provaTipId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "oda-tipleri",
+                "{{provaTipId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 23) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Oda tipi sil\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('provaAdim', 24);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Oda tipi silindiğini doğrula",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/oda-tipleri",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "oda-tipleri"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 24) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Oda tipi silindiğini doğrula\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.be.an('array');",
+                  "  const kayit = veri.find(x => x.oda_tipi_id === Number(pm.variables.get('provaTipId')));",
+                  "  pm.expect(kayit).to.be.undefined;",
+                  "  pm.variables.set('provaAdim', 25);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Yeni misafir kaydı",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"prova_{{provaKod}}\",\n  \"password\": \"{{demoParola}}\",\n  \"ad\": \"Test\",\n  \"soyad\": \"Misafir\",\n  \"tc_pasaport_no\": \"PM{{provaKod}}\",\n  \"telefon\": \"00000000000\",\n  \"eposta\": \"prova_{{provaKod}}@example.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 25) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 • Yeni misafir kaydı\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.username).to.equal('prova_' + pm.variables.get('provaKod'));",
+                  "  pm.expect(veri.role).to.equal('MISAFIR');",
+                  "  pm.expect(veri.token.split('.')).to.have.lengthOf(3);",
+                  "  pm.variables.set('provaJWT', veri.token);",
+                  "  pm.variables.set('provaAdim', 26);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Yeni misafirin geçmişi boş",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{provaJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/misafir/rezervasyonlar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "misafir",
+                "rezervasyonlar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 26) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Yeni misafirin geçmişi boş\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.eql([]);",
+                  "  pm.variables.set('provaAdim', 27);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Giriş için uygun oda durumlarını al",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/odalar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "odalar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 27) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Giriş için uygun oda durumlarını al\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  const adaylar = veri.filter(o => o.oda_id > 10 && o.durum === 'musait').map(o => o.oda_id);",
+                  "  pm.expect(adaylar.length).to.be.above(0);",
+                  "  pm.variables.set('provaAdaylar', JSON.stringify(adaylar));",
+                  "  pm.variables.set('provaAdim', 28);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Bugün ve yarın arasında boş bir oda seç",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{provaJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/musait-odalar?giris={{provaBugun}}&cikis={{provaYarin}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "musait-odalar"
+              ],
+              "query": [
+                {
+                  "key": "giris",
+                  "value": "{{provaBugun}}"
+                },
+                {
+                  "key": "cikis",
+                  "value": "{{provaYarin}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 28) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);",
+                  "const bugun = Date.now() + 3 * 3600000;",
+                  "const tarih = gun => new Date(bugun + gun * 86400000).toISOString().slice(0,10);",
+                  "pm.variables.set('provaBugun', tarih(0));",
+                  "pm.variables.set('provaYarin', tarih(1));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Bugün ve yarın arasında boş bir oda seç\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  const adaylar = JSON.parse(pm.variables.get('provaAdaylar'));",
+                  "  const oda = veri.find(o => adaylar.includes(o.oda_id) && o.gecelik_fiyat > 0);",
+                  "  pm.expect(oda).to.be.an('object');",
+                  "  pm.variables.set('provaBosId', oda.oda_id);",
+                  "  pm.variables.set('provaAdim', 29);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Misafir bir gece ayırır",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{provaJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/misafir/rezervasyonlar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "misafir",
+                "rezervasyonlar"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oda_id\": {{provaBosId}},\n  \"giris_tarihi\": \"{{provaBugun}}\",\n  \"cikis_tarihi\": \"{{provaYarin}}\",\n  \"kisi_sayisi\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 29) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 • Misafir bir gece ayırır\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('provaAdim', 30);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Sadece bu testin rezervasyonunu belirle",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{provaJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/misafir/rezervasyonlar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "misafir",
+                "rezervasyonlar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 30) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Sadece bu testin rezervasyonunu belirle\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri).to.have.lengthOf(1);",
+                  "  const r = veri[0];",
+                  "  pm.expect(r.oda_id).to.equal(Number(pm.variables.get('provaBosId')));",
+                  "  pm.expect(r.giris_tarihi).to.equal(pm.variables.get('provaBugun'));",
+                  "  pm.expect(r.durum).to.equal('onayli');",
+                  "  pm.expect(r.konaklama_id).to.equal(null);",
+                  "  pm.expect(r.rezervasyon_id).to.be.above(0);",
+                  "  pm.variables.set('provaRezId', r.rezervasyon_id);",
+                  "  pm.variables.set('provaAdim', 31);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Resepsiyon misafirin girişini yapar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/checkin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "checkin"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rezervasyon_id\": {{provaRezId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 31) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Resepsiyon misafirin girişini yapar\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('provaAdim', 32);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Aktif konaklamayı görünümden bul",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/aktif",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "aktif"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 32) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Aktif konaklamayı görünümden bul\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  const k = veri.find(x => x.rezervasyon_id === Number(pm.variables.get('provaRezId')));",
+                  "  pm.expect(k).to.be.an('object');",
+                  "  pm.expect(k.oda_id).to.equal(Number(pm.variables.get('provaBosId')));",
+                  "  pm.expect(k.konaklama_id).to.be.above(1);",
+                  "  pm.expect(k.gercek_cikis_zamani).to.equal(null);",
+                  "  pm.variables.set('provaKonakId', k.konaklama_id);",
+                  "  pm.variables.set('provaAdim', 33);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Giriş tetikleyicisi odayı dolu yaptı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/hesap/{{provaKonakId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "hesap",
+                "{{provaKonakId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 33) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Giriş tetikleyicisi odayı dolu yaptı\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.oda_durumu).to.equal('dolu');",
+                  "  pm.expect(veri.ek_hizmet_toplam).to.equal(0);",
+                  "  pm.expect(veri.kalan_tutar).to.equal(veri.oda_toplam);",
+                  "  pm.variables.set('provaBorc', veri.kalan_tutar);",
+                  "  pm.variables.set('provaAdim', 34);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Ek hizmet birim fiyatını öğren",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/hizmetler",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "hizmetler"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 34) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Ek hizmet birim fiyatını öğren\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  const hizmet = veri.find(x => x.birim_fiyat > 0);",
+                  "  pm.expect(hizmet).to.be.an('object');",
+                  "  pm.variables.set('provaHizmetId', hizmet.ek_hizmet_id);",
+                  "  pm.variables.set('provaBirim', hizmet.birim_fiyat);",
+                  "  pm.variables.set('provaAdim', 35);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "İki adet ek hizmet ekle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/hizmet",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "hizmet"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"konaklama_id\": {{provaKonakId}},\n  \"ek_hizmet_id\": {{provaHizmetId}},\n  \"adet\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 35) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • İki adet ek hizmet ekle\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  pm.expect(veri.mesaj).to.be.a('string').and.not.empty;",
+                  "  pm.variables.set('provaAdim', 36);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Hizmet tutarı ve bakiye artışını doğrula",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{resepsiyonJWT}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/resepsiyon/hesap/{{provaKonakId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "resepsiyon",
+                "hesap",
+                "{{provaKonakId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (Number(pm.variables.get('provaAdim')) !== 36) pm.execution.skipRequest();",
+                  "pm.variables.set('provaAdim', -1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 • Hizmet tutarı ve bakiye artışını doğrula\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const veri = pm.response.json();",
+                  "  const ek = 2 * Number(pm.variables.get('provaBirim'));",
+                  "  pm.expect(veri.ek_hizmet_toplam).to.be.closeTo(ek, 0.001);",
+                  "  pm.expect(veri.kalan_tutar).to.be.closeTo(Number(pm.variables.get('provaBorc')) + ek, 0.001);",
+                  "  pm.expect(veri.odeme_sayisi).to.equal(0);",
+                  "  pm.variables.unset('provaJWT');",
+                  "  pm.variables.set('provaAdim', 37);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
     }
   ]
 }

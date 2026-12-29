@@ -1,15 +1,17 @@
-CREATE DATABASE IF NOT EXISTS otel_yonetim
+-- İlk kurulum içindir. Var olan veritabanının üzerine yazılmaz.
+CREATE DATABASE otel_savunma2
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_turkish_ci;
 
-USE otel_yonetim;
+USE otel_savunma2;
 
 CREATE TABLE OdaTipi (
     oda_tipi_id INT AUTO_INCREMENT PRIMARY KEY,
     tip_adi VARCHAR(50) NOT NULL,
     kapasite INT NOT NULL,
     aciklama TEXT NULL,
-    temel_fiyat DECIMAL(10,2) NOT NULL
+    temel_fiyat DECIMAL(10,2) NOT NULL,
+    CHECK (kapasite > 0 AND temel_fiyat > 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE Oda (
@@ -29,6 +31,7 @@ CREATE TABLE SezonFiyati (
     baslangic_tarihi DATE NOT NULL,
     bitis_tarihi DATE NOT NULL,
     gecelik_fiyat DECIMAL(10,2) NOT NULL,
+    CHECK (bitis_tarihi >= baslangic_tarihi AND gecelik_fiyat > 0),
     CONSTRAINT fk_sezon_oda_tipi FOREIGN KEY (oda_tipi_id)
         REFERENCES OdaTipi(oda_tipi_id)
         ON DELETE CASCADE
@@ -76,6 +79,7 @@ CREATE TABLE Rezervasyon (
     kisi_sayisi INT NOT NULL,
     durum ENUM('beklemede', 'onayli', 'iptal', 'tamamlandi') NOT NULL DEFAULT 'beklemede',
     olusturma_tarihi DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK (kisi_sayisi > 0 AND DATEDIFF(cikis_tarihi, giris_tarihi) BETWEEN 1 AND 365),
     CONSTRAINT fk_rez_misafir FOREIGN KEY (misafir_id)
         REFERENCES Misafir(misafir_id)
         ON DELETE RESTRICT,
@@ -84,11 +88,21 @@ CREATE TABLE Rezervasyon (
         ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
+-- Aynı oda ve gece için InnoDB yalnızca bir işlemde anahtar oluşturabilir.
+-- Giriş günü dahil, çıkış günü hariç. Anahtarları rezervasyon tetikleyicileri yönetir.
+CREATE TABLE AktifOdaGecesi (
+    oda_id INT NOT NULL,
+    gece DATE NOT NULL,
+    PRIMARY KEY (oda_id, gece),
+    CONSTRAINT fk_aktif_gece_oda FOREIGN KEY (oda_id) REFERENCES Oda(oda_id)
+) ENGINE=InnoDB;
+
 CREATE TABLE Konaklama (
     konaklama_id INT AUTO_INCREMENT PRIMARY KEY,
     rezervasyon_id INT NOT NULL UNIQUE,
     gercek_giris_zamani DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     gercek_cikis_zamani DATETIME NULL,
+    CHECK (gercek_cikis_zamani IS NULL OR gercek_cikis_zamani > gercek_giris_zamani),
     personel_id INT NOT NULL,
     CONSTRAINT fk_konak_rez FOREIGN KEY (rezervasyon_id)
         REFERENCES Rezervasyon(rezervasyon_id)
@@ -101,14 +115,14 @@ CREATE TABLE Konaklama (
 CREATE TABLE EkHizmet (
     ek_hizmet_id INT AUTO_INCREMENT PRIMARY KEY,
     hizmet_adi VARCHAR(100) NOT NULL UNIQUE,
-    birim_fiyat DECIMAL(10,2) NOT NULL
+    birim_fiyat DECIMAL(10,2) NOT NULL CHECK (birim_fiyat >= 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE KonaklamaHizmeti (
     konaklama_hizmet_id INT AUTO_INCREMENT PRIMARY KEY,
     konaklama_id INT NOT NULL,
     ek_hizmet_id INT NOT NULL,
-    adet INT NOT NULL DEFAULT 1,
+    adet INT NOT NULL DEFAULT 1 CHECK (adet > 0),
     tarih DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_kh_konaklama FOREIGN KEY (konaklama_id)
         REFERENCES Konaklama(konaklama_id)
@@ -121,7 +135,7 @@ CREATE TABLE KonaklamaHizmeti (
 CREATE TABLE Odeme (
     odeme_id INT AUTO_INCREMENT PRIMARY KEY,
     konaklama_id INT NOT NULL,
-    tutar DECIMAL(10,2) NOT NULL,
+    tutar DECIMAL(10,2) NOT NULL CHECK (tutar > 0),
     odeme_turu ENUM('nakit', 'kredi_karti', 'havale') NOT NULL,
     tarih DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_odeme_konaklama FOREIGN KEY (konaklama_id)

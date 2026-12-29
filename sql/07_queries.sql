@@ -1,4 +1,4 @@
-use otel_yonetim;
+USE otel_savunma2;
 
 -- 1. oda durumu ve tip bilgisi
 select

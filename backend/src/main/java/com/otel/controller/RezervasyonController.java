@@ -1,59 +1,71 @@
 package com.otel.controller;
 
+import com.otel.entity.YeniRezervasyon;
+import com.otel.service.RezervasyonService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
+import java.security.Principal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/resepsiyon/rezervasyonlar")
+@RequestMapping("/api")
 public class RezervasyonController {
+    private final RezervasyonService servis;
 
-    private final JdbcTemplate jdbcTemplate;
-
-    public RezervasyonController(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public RezervasyonController(RezervasyonService servis) {
+        this.servis = servis;
     }
 
-    @GetMapping
-    public List> listele() {
-        return jdbcTemplate.queryForList(
-                "SELECT rezervasyon_id, misafir_id, oda_id, giris_tarihi, cikis_tarihi, kisi_sayisi, durum " +
-                "FROM Rezervasyon ORDER BY rezervasyon_id DESC LIMIT 100"
-        );
+    @GetMapping("/resepsiyon/rezervasyonlar")
+    public List<Map<String, Object>> listele() {
+        return servis.listele();
     }
 
-    @PostMapping
-    public ResponseEntity<?> olustur(@RequestBody Map<String, Object> req) {
-        Integer misafirId = Integer.valueOf(req.get("misafir_id").toString());
-        Integer odaId = Integer.valueOf(req.get("oda_id").toString());
-        String giris = req.get("giris_tarihi").toString();
-        String cikis = req.get("cikis_tarihi").toString();
-        Integer kisiSayisi = Integer.valueOf(req.getOrDefault("kisi_sayisi", 2).toString());
+    @GetMapping("/misafir/rezervasyonlar")
+    public List<Map<String, Object>> gecmis(Principal kullanici) {
+        return servis.gecmis(kullanici.getName());
+    }
 
-        Integer cakisma = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM Rezervasyon " +
-                "WHERE oda_id = ? AND durum <> 'iptal' " +
-                "AND NOT (cikis_tarihi <= ? OR giris_tarihi >= ?)",
-                Integer.class,
-                odaId, giris, cikis
-        );
+    @PostMapping("/misafir/rezervasyonlar")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, String> kendiKaydi(@RequestBody YeniRezervasyon istek, Principal kullanici) {
+        servis.kendiKaydi(kullanici.getName(), istek);
+        return Map.of("mesaj", "Rezervasyon oluşturuldu.");
+    }
 
-        if (cakisma != null && cakisma > 0) {
+    @PostMapping("/resepsiyon/rezervasyonlar")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, String> olustur(@RequestBody YeniRezervasyon istek) {
+        servis.olustur(istek);
+        return Map.of("mesaj", "Rezervasyon oluşturuldu.");
+    }
+
+    @DeleteMapping("/misafir/rezervasyonlar/{id}")
+    public ResponseEntity<Map<String, String>> iptal(@PathVariable int id, Principal kullanici) {
+        if (!servis.iptal(kullanici.getName(), id)) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("hata", "Secilen tarihlerde oda dolu (cakisma var)"));
+                    .body(Map.of("hata", "İptal edilebilir rezervasyon bulunamadı."));
         }
+        return ResponseEntity.ok(Map.of("mesaj", "Rezervasyon iptal edildi."));
+    }
 
-        jdbcTemplate.update(
-                "INSERT INTO Rezervasyon (misafir_id, oda_id, giris_tarihi, cikis_tarihi, kisi_sayisi, durum) " +
-                "VALUES (?, ?, ?, ?, ?, 'onayli')",
-                misafirId, odaId, giris, cikis, kisiSayisi
-        );
+    @GetMapping("/oda-tipleri")
+    public List<Map<String, Object>> tipler() {
+        return servis.odaTipleri();
+    }
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(Map.of("mesaj", "Rezervasyon olusturuldu"));
+    @GetMapping("/hizmetler")
+    public List<Map<String, Object>> hizmetler() {
+        return servis.hizmetler();
+    }
+
+    @GetMapping("/musait-odalar")
+    public List<Map<String, Object>> ara(@RequestParam LocalDate giris, @RequestParam LocalDate cikis,
+                                         @RequestParam(required = false) Integer odaTipiId) {
+        return servis.musaitOdalar(giris, cikis, odaTipiId);
     }
 }
