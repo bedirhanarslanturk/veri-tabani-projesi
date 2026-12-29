@@ -73,6 +73,7 @@
                     <include>index.html</include>
                     <include>styles.css</include>
                     <include>app.js</include>
+                    <include>assets/*.svg</include>
                 </includes>
             </resource>
         </resources>

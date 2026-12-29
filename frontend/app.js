@@ -36,8 +36,63 @@ function select(label,name,choices,value,required=true) {
 }
 const panel = (title,body,aside="") =>
   `<section class="panel"><div class="row"><h2>${h(title)}</h2>${aside}</div>${body}</section>`;
-const metric = (label,value,accent=false) =>
-  `<div class="metric ${accent?"accent":""}"><small>${h(label)}</small><b>${h(value)}</b></div>`;
+const glyph = {
+  user:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-1c0-4 3-5 8-5s8 1 8 5v1',
+  lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2',
+  eye:'M2 12c4-9 16-9 20 0-4 9-16 9-20 0Zm13 0a3 3 0 1 0-6 0 3 3 0 1 0 6 0Z',
+  eyeOff:'M3 3l18 18M6 6Q3 9 2 12C5 19 13 21 18 18M10 5c5-1 10 2 12 7l-2 3m-11-5a3 3 0 0 0 4 5',
+  key:'M21 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0Zm-2-2h-1M10 12l-8 8h4l1-1v-2h2l3-3',
+  bell:'M2 18h20m-18-3a8 8 0 0 1 16 0H4Zm8-8V4m-2 0h4',
+  bag:'M3 8h18v12H3zM9 8V5q0-1 1-1h4q1 0 1 1v3m-8 0v12m10-12v12',
+  arrow:'M4 12h16m-6-6 6 6-6 6',
+  logout:'M13 4H5Q3 4 3 6v12q0 2 2 2h8M9 12h12m-5-5 5 5-5 5',
+  calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2M8 17h2',
+  refresh:'M21 4v6h-6M3 20v-6h6M20 10a8 8 0 0 0-14-4M4 14a8 8 0 0 0 14 4',
+  bed:'M3 19v-9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9M3 14h18M3 17h18M12 8v6M6 11h3m6 0h3',
+  service:'M4 6h12v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V6Zm12 2h2a3 3 0 0 1 0 6h-2M2 21h18M8 2v1m4-1v1',
+  receipt:'M5 3l2 1.5L9.5 3 12 4.5 14.5 3 17 4.5 19 3v18l-2-1.5-2.5 1.5-2.5-1.5L9.5 21 7 19.5 5 21ZM9 9h6m-6 4h4',
+  wallet:'M19 8H5c-3 0-3-5 0-5h12v5M3 6v13q0 2 2 2h14q2 0 2-2V10q0-2-2-2m2 4h-6v5h6m-3-2.5h.1',
+  undo:'M3 4v6h6m-6 0a9 9 0 1 1 2 8m7-10v5l3 2',
+  ok:'M20 6 9 17l-5-5',
+  activity:'M3 12h5l3-8 4 16 3-8h3',
+  door:'M2 21h20M5 21V4h14v17M14 13h1',
+  warn:'M12 3 2 21h20L12 3Zm0 7v4m0 3v.2',
+  clean:'M11 3c0 6-3 9-9 9 6 0 9 3 9 9 0-6 3-9 9-9-6 0-9-3-9-9Zm8-1v5m-2.5-2.5h5',
+  enter:'M3 12h12M10 7l5 5-5 5M13 3h7v18h-7',
+  chart:'M4 3v17h17M8 16v-5m5 5V6m5 10V9',
+  person:'M12 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM3 19v-1a6 5 0 0 1 12 0v1M16 4a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 5'
+};
+function icon(key) {
+  return `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyph[key]}"/></svg>`;
+}
+document.querySelectorAll("[data-icon]").forEach(el=>el.outerHTML=icon(el.dataset.icon));
+function showPassword(visible) {
+  $("password").type=visible ? "text" : "password";
+  $("eye").innerHTML=icon(visible?"eyeOff":"eye");
+  $("eye").setAttribute("aria-pressed",String(visible));
+  $("eye").setAttribute("aria-label",visible ? "Parolayı gizle" : "Parolayı göster");
+}
+$("eye").addEventListener("click",()=>showPassword($("password").type==="password"));
+function markDemo(id) {
+  document.querySelectorAll(".accounts button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===id)));
+}
+$("loginForm").addEventListener("input",()=>markDemo(""));
+const roomImage = id=>`assets/oda-${[1,2,3,4].includes(Number(id))?Number(id):2}.svg`;
+const readableDate=value=>new Date(String(value).slice(0,10)+"T12:00:00").toLocaleDateString("tr-TR",{day:"numeric",month:"short"});
+const metric=(label,value,accent=false,key="chart")=>`
+  <div class="metric ${accent?"accent":""}">
+    <span class="metric-icon ${key}">${icon(key)}</span><div><small>${h(label)}</small><b>${h(value)}</b></div>
+  </div>`;
+function logDetail(value) {
+  if (!value) return "—";
+  let info;
+  try { info=typeof value==="string"?JSON.parse(value):value; } catch {return h(value)}
+  if(!info || typeof info!=="object") return h(value);
+  const note=info.konaklama_id!=null ? `Konaklama #${info.konaklama_id} · ${money(info.tutar)}` :
+    `Oda ID ${info.oda_id} · ${statuses[info.durum]?.[0]||info.durum}`;
+  return `<details><summary>${h(note)}</summary><code>${h(JSON.stringify(info,null,2))}</code></details>`;
+}
+
 function table(head,rows,empty="Gösterilecek kayıt yok.") {
   if (!rows.length) return `<p class="empty">${h(empty)}</p>`;
   return `<div class="scroll"><table><thead><tr>${head.map(x=>`<th>${h(x)}</th>`).join("")}</tr></thead><tbody>` +
@@ -54,7 +109,7 @@ const guest = () => session.role === "MISAFIR";
 
 function notify(message, status, kind="") {
   const target = session ? $("result") : $("loginResult");
-  target.innerHTML = message ? `<div class="notice ${kind}">${status?`<strong>HTTP ${h(status)}</strong>`:""}${h(message)}</div>` : "";
+  target.innerHTML = message ? `<div class="notice ${kind}">${icon(kind?"warn":"ok")}<span>${status?`<strong>HTTP ${h(status)}</strong> `:""}${h(message)}</span></div>` : "";
 }
 
 async function api(path,method="GET",body) {
@@ -111,6 +166,7 @@ const sections = {
   history:["Rezervasyonlarım","M3 12a9 9 0 1 0 3-7L3 8m0-5v5h5m4-1v5l4 2"]
 };
 function loginTab(register) {
+  showPassword(false);
   $("loginForm").hidden = register;
   $("registerForm").hidden = !register;
   document.querySelector('[data-action="login-tab"]').setAttribute("aria-pressed",String(!register));
@@ -121,7 +177,7 @@ function logout() {
   guestRooms=[]; reservations=[]; records=[]; render("");
   $("result").textContent="";
   $("shell").hidden=true; $("welcome").hidden=false;
-  $("loginForm").reset(); $("registerForm").reset(); loginTab(false);
+  markDemo("admin"); $("loginForm").reset(); $("registerForm").reset(); loginTab(false);
 }
 async function openPanel(data) {
   if (!data?.token || !Object.hasOwn(roleTitles,data.role)) throw new Error("Giriş yanıtı geçersiz.");
@@ -130,6 +186,7 @@ async function openPanel(data) {
   $("welcome").hidden=true; $("shell").hidden=false;
   $("role").textContent=roleTitles[data.role];
   $("user").textContent=data.username;
+  $("avatar").textContent=data.username.slice(0,1).toLocaleUpperCase("tr-TR");
   $("day").textContent=new Date().toLocaleDateString("tr-TR",{dateStyle:"full"});
   resource="odalar"; month=today().slice(0,7); payments="kredi_karti";
   const allowed = guest()?["search","history"]:["today","reservations","stays","checkout","rooms"];
@@ -142,8 +199,10 @@ async function openPanel(data) {
 async function show(key) {
   if (page !== key) render("");
   page=key;
+  $("content").dataset.page=key;
   $("title").textContent=sections[key][0];
   for(const item of $("menu").children) item.setAttribute("aria-current",item.dataset.id===key?"page":"false");
+  $("menu").querySelector('[aria-current="page"]').scrollIntoView({block:"nearest",inline:"center"});
   window.scrollTo(0,0);
   await ({today:daily,reservations:bookings,stays,checkout,rooms,manage,report,search,history:bookings})[key]();
 }
@@ -174,39 +233,51 @@ function evidenceTable(current) {
   return `<div class="scroll"><table><thead><tr><th>Alan</th><th>Önce</th><th>Sonra</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
 }
 async function checkout() {
-  const active = await api(staff+"/aktif");
-  const options = activeOptions(active).sort((a,b)=>a[0]-b[0]);
+  const active=await api(staff+"/aktif");
+  const options=activeOptions(active).sort((a,b)=>a[0]-b[0]);
   selection ||= options[0]?.[0];
-  if (!selection) {
+  if(!selection) {
     render(panel("Açık hesap bulunamadı","<p>Önce bir rezervasyon için giriş yapın.</p>",button("Rezervasyonlar","page","reservations")));
     return;
   }
-  const [current,logs] = await Promise.all([api(staff+"/hesap/"+selection),api(staff+"/loglar")]);
+  const [current,logs]=await Promise.all([api(staff+"/hesap/"+selection),api(staff+"/loglar")]);
   account=current;
   const closed=Boolean(current.gercek_cikis_zamani);
-  if (!options.some(([id])=>Number(id)===Number(selection))) {
-    options.unshift([selection,`#${selection} · Oda ${current.oda_numarasi} · Kapandı`]);
-  }
-  const amount = Number(current.kalan_tutar);
-  const choice = `<div class="panel summary">${select("Konaklama","konaklama",options,selection)}
-    ${select("Ödeme yöntemi","odeme_turu",[["kredi_karti","Kredi kartı"],["nakit","Nakit"],["havale","Havale"]],payments)}
-    ${badge(closed?"tamamlandi":"dolu")}</div>`;
-  const totals = `<div class="metrics">${metric(`Oda · ${current.gece_sayisi} gece`,money(current.oda_toplam))}
-    ${metric("Ek hizmet",money(current.ek_hizmet_toplam))}${metric("Hesap toplamı",money(current.genel_toplam))}
-    ${metric("Kalan tutar",money(amount),true)}</div>`;
-  const commands = panel("Ödeme işlemi",
-    closed ? '<p>Ödeme tamamlandı. Oda temizliğe alındı.</p>'+button("Aktif konaklamalar","page","stays") :
-    `<p class="hint">Önce 1 TL eksik ödeme gönderin. Ardından tam tutarı alarak çıkışı tamamlayın.</p>
-    <div class="actions">${button("Eksik ödeme dene","rollback",selection,"warn",amount<=1)}
-    <small>Gönderilecek tutar ${h(money(Math.max(0,amount-1)))}</small>
-    ${button("Ödemeyi al ve çıkışı yap","pay",selection,"",amount<0)}
-    <small>Gönderilecek tutar ${h(money(amount))}</small></div>
-    <hr style="border:0;border-top:1px solid var(--line)">
-    <small>MySQL · sp_checkout_islemi</small>`);
+  const stay=active.find(row=>Number(row.konaklama_id)===Number(selection));
+  if (!stay) options.unshift([selection,`#${selection} · Oda ${current.oda_numarasi} · Kapandı`]);
+  const amount=Number(current.kalan_tutar);
+  const range=stay?`${readableDate(stay.giris_tarihi)} – ${readableDate(stay.cikis_tarihi)}`:time(current.gercek_cikis_zamani);
+  const choice=`<section class="stay-strip">
+    <div class="room-label">${icon("key")}<b>${h(current.oda_numarasi)}</b></div>
+    <div class="choose-stay">${select("Konaklama","konaklama",options,selection)}</div>
+    <div class="stay-info"><small>${stay?"Konaklama tarihleri":"Çıkış zamanı"}</small><strong>${icon("calendar")}${h(range)}</strong></div>
+    <div class="stay-info"><small>Oda durumu</small>${badge(current.oda_durumu)}</div>
+  </section>`;
+  const totals=`<div class="metrics amounts">
+    ${metric(`Oda · ${current.gece_sayisi} gece`,money(current.oda_toplam),false,"bed")}
+    ${metric("Ek hizmet",money(current.ek_hizmet_toplam),false,"service")}
+    ${metric("Hesap toplamı",money(current.genel_toplam),false,"receipt")}
+    ${metric("Kalan tutar",money(amount),true,"wallet")}</div>`;
+  const method=select("Ödeme yöntemi","odeme_turu",[["kredi_karti","Kredi kartı"],["nakit","Nakit"],["havale","Havale"]],payments);
+  const commands=panel("Ödeme işlemi",closed ?
+    `<div class="paid">${icon("ok")}<h3>Çıkış tamamlandı</h3><p>Ödeme kaydedildi. Oda temizliğe alındı.</p>
+    ${button("Aktif konaklamalar","page","stays")}</div>`:
+    `${method}
+    <div class="actions">
+      <button type="button" class="warn" data-action="rollback" data-id="${h(selection)}" ${amount<=1?"disabled":""}>
+        ${icon("undo")}<span>Eksik ödeme dene</span><strong>${h(money(Math.max(0,amount-1)))}</strong>
+      </button>
+      <button type="button" data-action="pay" data-id="${h(selection)}" ${amount<=0?"disabled":""}>
+        ${icon("ok")}<span>Ödemeyi al ve çıkışı yap</span><strong>${h(money(amount))}</strong>
+      </button>
+    </div>
+    <p class="hint">Eksik ödeme denemesi 1 TL eksik tutar gönderir. Çıkış yalnızca tam ödemede tamamlanır.</p>
+    <small class="source">MySQL · sp_checkout_islemi</small>`);
+  const label=comparison?.label;
   const evidencePanel=panel("İşlem öncesi ve sonrası",evidenceTable(current),
-    comparison ? badge(comparison.label) : '<span class="badge">İşlem bekleniyor</span>');
+    `<span class="badge ${label==="COMMIT"?"good":label==="ROLLBACK"?"amber":""}">${h(label||"İşlem bekleniyor")}</span>`);
   const journal=panel("İşlem günlüğü",table(["Zaman","Tablo","İşlem","Kayıt","Eski değer","Yeni değer"],
-    logs.map(l=>[h(time(l.islem_zamani)),h(l.tablo_adi),badge(l.islem_turu),h(l.kayit_id),h(l.eski_veri||"—"),h(l.yeni_veri||"—")])),
+    logs.map(l=>[h(time(l.islem_zamani)),h(l.tablo_adi),badge(l.islem_turu),h(l.kayit_id),logDetail(l.eski_veri),logDetail(l.yeni_veri)])),
     '<span class="hint">Son 20 kayıt · IslemLog</span>');
   render(choice+totals+`<div class="checkout">${commands}${evidencePanel}</div>`+journal);
 }
@@ -243,20 +314,21 @@ async function charge(wrong) {
 async function daily() {
   const list=await api(staff+"/bugun");
   const incoming=list.filter(r=>r.islem==="Giriş").length;
-  render(`<div class="metrics">${metric("Bugünkü girişler",incoming,true)}${metric("Bugünkü çıkışlar",list.length-incoming)}</div>`+
-    '<small>VIEW · v_bugun_giris_cikis</small>'+panel("Bugünün giriş ve çıkışları",table(["İşlem","Rez. ID","Misafir","Oda","Giriş","Çıkış","Durum",""],
+  render(`<div class="metrics">${metric("Bugünkü girişler",incoming,true,"enter")}${metric("Bugünkü çıkışlar",list.length-incoming,false,"logout")}</div>`+
+    '<small class="source">VIEW · v_bugun_giris_cikis</small>'+panel("Bugünün giriş ve çıkışları",table(["İşlem","Rez. ID","Misafir","Oda","Giriş","Çıkış","Durum",""],
       list.map(r=>[badge(r.islem),h(r.rezervasyon_id),h(r.misafir_adi),h(r.oda_numarasi),h(fmt(r.giris_tarihi)),h(fmt(r.cikis_tarihi)),badge(r.durum),
         r.islem==="Çıkış" && r.konaklama_id ? button("Hesap","account",r.konaklama_id) : checkinBtn(r)]))));
 }
 function checkinBtn(r) {
-  return !r.konaklama_id && ["onayli","beklemede"].includes(r.durum) ? button("Giriş yap","checkin",r.rezervasyon_id) : "";
+  return !r.konaklama_id && r.durum==="onayli" && r.giris_tarihi<=today() && today()<r.cikis_tarihi
+    ? button("Giriş yap","checkin",r.rezervasyon_id) : "";
 }
 function bookingRows(list) {
   const rows=list.map(r=>{
     const active=["onayli","beklemede"].includes(r.durum);
     return [h(r.rezervasyon_id),...(guest()?[]:[h(r.misafir_id)]),h(r.oda_numarasi??r.oda_id),h(fmt(r.giris_tarihi)),h(fmt(r.cikis_tarihi)),
       h(r.kisi_sayisi),badge(r.durum),...(guest() ? [h(time(r.gercek_giris_zamani)),h(time(r.gercek_cikis_zamani)),
-        active && !r.gercek_giris_zamani ? button("İptal et","cancel",r.rezervasyon_id,"danger mini"):""] :
+        active && !r.gercek_giris_zamani && r.giris_tarihi>=today() ? button("İptal et","cancel",r.rezervasyon_id,"danger mini"):""] :
         [r.konaklama_id && active ? button("Hesap","account",r.konaklama_id) : checkinBtn(r)])];
   });
   return table(["Rez. ID",...(guest()?[]:["Misafir ID"]),"Oda","Giriş","Çıkış","Kişi","Durum",...(guest()?["Gerçek giriş","Gerçek çıkış"]:[]),"İşlem"],rows);
@@ -283,8 +355,9 @@ async function stays() {
 }
 async function rooms() {
   const list=await api(staff+"/odalar");
-  render('<div class="metrics">'+["musait","dolu","temizlikte","bakimda"].map(key=>metric(statuses[key][0],list.filter(r=>r.durum===key).length,key==="musait")).join("")+"</div>"+
-    '<small>VIEW · v_oda_durumu</small>'+panel("Odalar ve temizlik",table(["ID","Oda","Kat","Tip","Kapasite","Oda durumu","Temizlik","Son temizlik kaydı"],
+  render('<div class="metrics">'+["musait","dolu","temizlikte","bakimda"].map(key=>metric(statuses[key][0],list.filter(r=>r.durum===key).length,key==="musait",
+    {musait:"door",dolu:"bed",temizlikte:"clean",bakimda:"warn"}[key])).join("")+"</div>"+
+    '<small class="source">VIEW · v_oda_durumu</small>'+panel("Odalar ve temizlik",table(["ID","Oda","Kat","Tip","Kapasite","Oda durumu","Temizlik","Son temizlik kaydı"],
       list.map(r=>[h(r.oda_id),h(r.oda_numarasi),h(r.kat),h(r.tip_adi),h(r.kapasite),badge(r.durum),badge(r.temizlik_durumu),h(time(r.son_temizlik_tarihi))]))));
 }
 async function search() {
@@ -297,14 +370,31 @@ async function search() {
   const form=panel("Konaklama bilgileri",`<form id="search" class="fields">${dateFields(filter)}
     ${select("Oda tipi","odaTipiId",options,filter.odaTipiId,false)}${numeric("Kişi","kisi_sayisi",filter.kisi_sayisi)}
     <button>Oda ara</button></form>`);
+  // İlk sırada farklı oda tiplerini yan yana karşılaştırın.
+  const byType=new Map();
+  for (const room of guestRooms) {
+    if(!byType.has(room.oda_tipi_id)) byType.set(room.oda_tipi_id,[]);
+    byType.get(room.oda_tipi_id).push(room);
+  }
+  const groups=Array.from(byType.values());
+  const ordered=[];
+  const rows=Math.max(0,...groups.map(group=>group.length));
+  for (let i=0; i<rows; i++) {
+    for (const group of groups) if(group[i]) ordered.push(group[i]);
+  }
+  const cards=ordered.map(r=>`<section class="panel room-card">
+    <img src="${roomImage(r.oda_tipi_id)}" alt="" loading="lazy">
+    <div class="room-body">
+      <div class="row"><h2>Oda ${h(r.oda_numarasi)}</h2>${badge("Kat "+r.kat)}</div>
+      <p class="hint">${h(r.tip_adi)} · ${h(r.kapasite)} kişilik</p>
+      <p class="price">${h(money(r.gecelik_fiyat))} <small>/ ilk gece</small></p>
+      ${button("Rezervasyon yap","reserve",r.oda_id,"")}
+    </div>
+  </section>`).join("");
   render(form + `<div class="row"><h2>${guestRooms.length} müsait oda</h2>
     <p class="hint">${h(fmt(filter.giris_tarihi))} – ${h(fmt(filter.cikis_tarihi))} · ${h(filter.kisi_sayisi)} kişi</p></div>`+
-    '<div class="rooms">'+guestRooms.map(r=>panel("Oda "+r.oda_numarasi,
-      `<p>${h(r.tip_adi)} · ${h(r.kapasite)} kişilik</p>
-      <p class="price">${h(money(r.gecelik_fiyat))} <small>/ gece</small></p>${button("Rezervasyon yap","reserve",r.oda_id,"")}`,
-      badge("Kat "+r.kat))).join("")+"</div>");
+    (cards?`<div class="rooms">${cards}</div>`:`<p class="empty">Bu aramada müsait oda bulunamadı. Farklı tarihler veya bir başka oda tipi deneyin.</p>`));
 }
-
 
 // Yönetim formlarının alanları doğrudan API adlarıyla eşleşir.
 const definitions={
@@ -355,11 +445,31 @@ async function report() {
   const [year,m]=month.split("-");
   const r=await api("/admin/rapor?yil="+year+"&ay="+Number(m));
   const date=new Date(Number(year),Number(m)-1,1).toLocaleDateString("tr-TR",{month:"long",year:"numeric"});
-  const form=`<form class="summary" id="month">${field("Rapor dönemi","month","month",month)}<button>Raporu getir</button></form>`;
-  render(panel("Rapor dönemi",form,"<small>MySQL · sp_aylik_rapor</small>")+`<h2>${h(date)}</h2><div class="metrics">`+
-    metric("Toplam gelir",money(r.toplam_gelir),true)+metric("Doluluk","%"+Number(r.doluluk_orani).toLocaleString("tr-TR",{maximumFractionDigits:2}))+
-    metric("Rezervasyon",r.rezervasyon_sayisi)+metric("İptal",r.iptal_sayisi)+metric("Konaklama",r.konaklama_sayisi)+metric("Ödeme",r.odeme_sayisi)+"</div>");
+  const form=`<form class="summary" id="month">${field("Rapor dönemi","month","month",month,'min="1000-01" max="9998-12" required')}<button>Raporu getir</button></form>`;
+  const occupancy=Number(r.doluluk_orani);
+  const display=occupancy.toLocaleString("tr-TR",{maximumFractionDigits:2});
+  const ratio=Math.min(100,Math.max(0,occupancy));
+  const cancelRate=r.rezervasyon_sayisi ? (100*r.iptal_sayisi/r.rezervasyon_sayisi) : 0;
+  render(`<div class="panel report-period"><h2>${h(date)}</h2>${form}</div>
+    <div class="report">
+      <section class="revenue">
+        <span>${icon("wallet")} Toplam gelir</span><b>${h(money(r.toplam_gelir))}</b>
+        <p>${h(r.odeme_sayisi)} kayıtlı ödeme</p>
+      </section>
+      <section class="panel donut">
+        <div class="ring" style="--pct:${ratio}%" role="img" aria-label="Doluluk yüzde ${display}"><b>%${display}</b></div>
+        <div><h2>Oda doluluğu</h2><p class="hint">Ay içindeki dolu oda gecelerinin toplam kapasiteye oranı.</p></div>
+      </section>
+    </div>
+    <div class="metrics">
+       ${metric("Rezervasyon",r.rezervasyon_sayisi,false,"calendar")}
+       ${metric("Konaklama",r.konaklama_sayisi,false,"bed")}
+       ${metric("İptal",r.iptal_sayisi,false,"undo")}
+       ${metric("İptal oranı","%"+cancelRate.toLocaleString("tr-TR",{maximumFractionDigits:1}),false,"chart")}
+    </div>
+    <small class="source">MySQL · sp_aylik_rapor</small>`);
 }
+
 function validDates(values) {
   if(values.giris_tarihi>=values.cikis_tarihi) throw new Error("Çıkış tarihi girişten sonra olmalı.");
 }
@@ -372,7 +482,7 @@ async function submit(form) {
       const result=await api("/auth/register","POST",data);
       form.reset();
       if (result.token) return openPanel(result);
-      loginTab(false); $("username").value=data.username; $("password").value="";
+      loginTab(false); markDemo(""); $("username").value=data.username; $("password").value="";
       return;
     }
     case "booking":
@@ -400,7 +510,7 @@ async function action(name,id) {
   switch(name) {
     case "login-tab": return loginTab(false);
     case "register-tab": return loginTab(true);
-    case "demo": $("username").value=id; $("password").value="OtelDemo!26"; return;
+    case "demo": markDemo(id); showPassword(false); $("username").value=id; $("password").value="OtelDemo!26"; return;
     case "logout": return logout();
     case "page": return show(id);
     case "reload": comparison=undefined; return show(page);
@@ -445,4 +555,3 @@ document.addEventListener("input",event=>{
     $("bookingRows").innerHTML=bookingRows(matches);
   }
 });
-
