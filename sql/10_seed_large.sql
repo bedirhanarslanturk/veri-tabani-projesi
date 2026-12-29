@@ -1,4 +1,4 @@
-USE otel_savunma;
+USE otel_savunma2;
 
 -- İlk kurulumda 8 misafir ve 8 rezervasyona 42 misafir ve 192 rezervasyon ekler.
 -- Kimlikler sabittir. Çakışan kayıt silinmez, kurulum hata verir.

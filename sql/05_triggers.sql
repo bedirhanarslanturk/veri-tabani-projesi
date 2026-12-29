@@ -1,4 +1,4 @@
-USE otel_savunma;
+USE otel_savunma2;
 
 DELIMITER //
 

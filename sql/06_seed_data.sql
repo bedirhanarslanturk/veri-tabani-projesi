@@ -1,4 +1,4 @@
-USE otel_savunma;
+USE otel_savunma2;
 
 -- Bu dosya yalnızca ilk kurulumda 05'ten sonra çalıştırılır.
 SET @bugun = CURDATE();

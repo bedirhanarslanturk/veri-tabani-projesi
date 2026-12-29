@@ -1,9 +1,9 @@
 -- İlk kurulum içindir. Var olan veritabanının üzerine yazılmaz.
-CREATE DATABASE otel_savunma
+CREATE DATABASE otel_savunma2
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_turkish_ci;
 
-USE otel_savunma;
+USE otel_savunma2;
 
 CREATE TABLE OdaTipi (
     oda_tipi_id INT AUTO_INCREMENT PRIMARY KEY,

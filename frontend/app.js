@@ -250,7 +250,7 @@ async function checkout() {
   const choice=`<section class="stay-strip">
     <div class="room-label">${icon("key")}<b>${h(current.oda_numarasi)}</b></div>
     <div class="choose-stay">${select("Konaklama","konaklama",options,selection)}</div>
-    <div class="stay-info"><small>${stay?"Konaklama tarihleri":"Çıkış zamanı"}</small><strong>${icon("calendar")}${h(range)}</strong></div>
+    <div class="stay-info"><small>${stay?"Planlanan tarihler":"Çıkış zamanı"}</small><strong>${icon("calendar")}${h(range)}</strong></div>
     <div class="stay-info"><small>Oda durumu</small>${badge(current.oda_durumu)}</div>
   </section>`;
   const totals=`<div class="metrics amounts">
@@ -271,7 +271,7 @@ async function checkout() {
         ${icon("ok")}<span>Ödemeyi al ve çıkışı yap</span><strong>${h(money(amount))}</strong>
       </button>
     </div>
-    <p class="hint">Eksik ödeme denemesi 1 TL eksik tutar gönderir. Çıkış yalnızca tam ödemede tamamlanır.</p>
+    <p class="hint">Hesap bugünkü çıkışa göre, en az bir gecelik hesaplanır. Eksik ödeme denemesi 1 TL eksik gönderir.</p>
     <small class="source">MySQL · sp_checkout_islemi</small>`);
   const label=comparison?.label;
   const evidencePanel=panel("İşlem öncesi ve sonrası",evidenceTable(current),
@@ -458,7 +458,7 @@ async function report() {
       </section>
       <section class="panel donut">
         <div class="ring" style="--pct:${ratio}%" role="img" aria-label="Doluluk yüzde ${display}"><b>%${display}</b></div>
-        <div><h2>Oda doluluğu</h2><p class="hint">Ay içindeki dolu oda gecelerinin toplam kapasiteye oranı.</p></div>
+        <div><h2>Oda doluluğu</h2><p class="hint">Onaylı ve tamamlanan rezervasyonların planlanan gecelerine göre.</p></div>
       </section>
     </div>
     <div class="metrics">

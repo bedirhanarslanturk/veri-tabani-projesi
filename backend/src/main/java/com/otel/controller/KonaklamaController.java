@@ -4,17 +4,18 @@ import com.otel.service.CheckoutService;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.util.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.otel.service.KonaklamaService;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api")
 public class KonaklamaController {
-    private final JdbcTemplate jdbc;
-    private final CheckoutService servis;
-    public KonaklamaController(JdbcTemplate jdbc, CheckoutService servis) {
-        this.jdbc = jdbc;
+    private final KonaklamaService servis;
+    private final CheckoutService odeme;
+
+    public KonaklamaController(KonaklamaService servis, CheckoutService odeme) {
         this.servis = servis;
+        this.odeme = odeme;
     }
 
     public record Giris(int rezervasyon_id) {}
@@ -23,28 +24,27 @@ public class KonaklamaController {
 
     @GetMapping("/resepsiyon/aktif")
     public List<Map<String,Object>> aktif() {
-        return jdbc.queryForList("SELECT * FROM v_aktif_konaklama_ozeti ORDER BY konaklama_id");
+        return servis.aktif();
     }
 
     @GetMapping("/resepsiyon/bugun")
     public List<Map<String,Object>> bugun() {
-        return jdbc.queryForList("SELECT * FROM v_bugun_giris_cikis ORDER BY rezervasyon_id");
+        return servis.bugun();
     }
 
     @GetMapping("/resepsiyon/odalar")
     public List<Map<String,Object>> odalar() {
-        return jdbc.queryForList("SELECT * FROM v_oda_durumu ORDER BY oda_numarasi");
+        return servis.odalar();
     }
 
     @GetMapping("/resepsiyon/loglar")
     public List<Map<String,Object>> loglar() {
-        return jdbc.queryForList("SELECT * FROM IslemLog ORDER BY log_id DESC LIMIT 20");
+        return servis.loglar();
     }
 
     @PostMapping("/resepsiyon/checkin")
     public Map<String,String> giris(@RequestBody Giris r, Principal p) {
-        Integer personel = jdbc.queryForObject("SELECT personel_id FROM Kullanici WHERE kullanici_adi=?",Integer.class,p.getName());
-        jdbc.update("INSERT INTO Konaklama(rezervasyon_id,personel_id) VALUES(?,?)",r.rezervasyon_id(),personel);
+        servis.giris(r.rezervasyon_id(), p.getName());
         return Map.of("mesaj","Giriş yapıldı. Oda durumu dolu olarak güncellendi.");
     }
 
@@ -55,18 +55,16 @@ public class KonaklamaController {
     }
 
     @GetMapping("/resepsiyon/hesap/{id}")
-    public Map<String,Object> hesap(@PathVariable int id) { return servis.hesap(id); }
+    public Map<String,Object> hesap(@PathVariable int id) { return odeme.hesap(id); }
 
     @PostMapping("/resepsiyon/checkout")
     public Map<String,String> cikis(@RequestBody Odeme o) {
-        if (o.odeme_tutar()==null || o.odeme_tutar().scale()>2)
-            throw new IllegalArgumentException("Tutarı en fazla iki ondalık basamakla girin.");
-        servis.checkoutYap(o.konaklama_id(),o.odeme_tutar(),o.odeme_turu());
+        odeme.checkoutYap(o.konaklama_id(),o.odeme_tutar(),o.odeme_turu());
         return Map.of("mesaj","Ödeme alındı. Çıkış tamamlandı ve oda temizliğe ayrıldı.");
     }
 
     @GetMapping("/admin/rapor")
     public Map<String,Object> rapor(@RequestParam int yil,@RequestParam int ay) {
-        return jdbc.queryForMap("CALL sp_aylik_rapor(?,?)",yil,ay);
+        return servis.rapor(yil, ay);
     }
 }

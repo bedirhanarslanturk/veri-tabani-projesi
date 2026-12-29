@@ -19,22 +19,22 @@ final class YerelPanel {
         boolean otomatik = Boolean.getBoolean("otel.otomatik");
         String parola = System.getenv("SPRING_DATASOURCE_PASSWORD");
         String kullanici = System.getenv().getOrDefault("SPRING_DATASOURCE_USERNAME", "root");
-        String sema = System.getenv().getOrDefault("OTEL_SEMA", "otel_savunma");
+        String sema = System.getenv().getOrDefault("OTEL_SEMA", "otel_savunma2");
         if (!otomatik) {
             JPasswordField alan = new JPasswordField(24);
             JComboBox<String> secim = new JComboBox<>(new String[]{"Prova", "Savunma"});
             Object[] soru = {"Her ortam kendi örnek verisini ilk açılışta oluşturur.",
-                    "Mevcut otel_yonetim veritabanı korunur.", secim,
+                    "Prova → otel_savunma_prova2     Savunma → otel_savunma2", secim,
                     "Yerel MySQL parolası (" + kullanici + ")", alan, "Parola dosyaya kaydedilmez."};
             if (JOptionPane.showConfirmDialog(null, soru, "Otel | Yerel demo",
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
-            sema = secim.getSelectedIndex() == 0 ? "otel_savunma_prova" : "otel_savunma";
+            sema = secim.getSelectedIndex() == 0 ? "otel_savunma_prova2" : "otel_savunma2";
             char[] giris = alan.getPassword();
             parola = new String(giris);
             Arrays.fill(giris, '\0');
             alan.setText("");
         }
-        if (!sema.matches("otel_savunma(_[a-z0-9]{1,16})?")) throw new IllegalArgumentException("Geçersiz demo şeması");
+        if (!sema.matches("otel_savunma(2|_prova2|2_[a-z0-9]{1,16})")) throw new IllegalArgumentException("Geçersiz demo şeması");
         int port = Integer.parseInt(System.getenv().getOrDefault("OTEL_DB_PORT", "3306"));
         String sunucu = "jdbc:mysql://127.0.0.1:" + port + "/";
         String ayarlar = "?useSSL=false&allowPublicKeyRetrieval=true&connectTimeout=4000&characterEncoding=UTF-8";
@@ -88,7 +88,7 @@ final class YerelPanel {
              var st = db.createStatement()) {
             if (in == null) throw new IOException("Eksik betik " + dosya);
             String metin = new String(in.readAllBytes(), StandardCharsets.UTF_8)
-                    .replace("otel_savunma", sema).replace("\uFEFF", "");
+                    .replace("otel_savunma2", sema).replace("\uFEFF", "");
             String son = ";";
             var sql = new StringBuilder();
             for (String satir : metin.split("\\R")) {

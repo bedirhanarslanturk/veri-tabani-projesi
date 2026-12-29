@@ -1,4 +1,4 @@
-USE otel_savunma;
+USE otel_savunma2;
 
 CREATE VIEW v_aktif_konaklama_ozeti AS
 SELECT k.konaklama_id, r.rezervasyon_id, CONCAT(m.ad,' ',m.soyad) AS misafir_adi,
@@ -59,9 +59,10 @@ BEGIN
 END //
 
 -- Fatura ekranı ve çıkış işlemi aynı hesaplamayı kullanır.
--- Gecelik tutar, rezervasyonun her gecesi için ayrı belirlenir.
+-- Açık hesapta çıkış adayı, kapanan hesapta kayıtlı çıkış esas alınır.
+-- Giriş ve çıkış aynı takvim günündeyse bir gece ücretlendirilir.
 CREATE PROCEDURE sp_konaklama_hesapla(
-    IN p_id INT, OUT p_gece_sayisi INT, OUT p_oda DECIMAL(16,2),
+    IN p_id INT, IN p_cikis_adayi DATETIME, OUT p_gece_sayisi INT, OUT p_oda DECIMAL(16,2),
     OUT p_hizmet DECIMAL(16,2), OUT p_odenen DECIMAL(16,2)
 )
 BEGIN
@@ -71,7 +72,8 @@ BEGIN
     DECLARE v_temel DECIMAL(10,2);
     DECLARE v_fiyat DECIMAL(10,2);
 
-    SELECT ot.oda_tipi_id, r.giris_tarihi, r.cikis_tarihi, ot.temel_fiyat
+    SELECT ot.oda_tipi_id, DATE(k.gercek_giris_zamani),
+           DATE(COALESCE(k.gercek_cikis_zamani, p_cikis_adayi)), ot.temel_fiyat
     INTO v_tip, v_gece, v_cikis, v_temel
     FROM Konaklama k
     JOIN Rezervasyon r ON r.rezervasyon_id=k.rezervasyon_id
@@ -82,6 +84,9 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Konaklama kaydı bulunamadı.';
     END IF;
 
+    IF v_cikis = v_gece THEN
+        SET v_cikis = DATE_ADD(v_gece, INTERVAL 1 DAY);
+    END IF;
     SET p_gece_sayisi=DATEDIFF(v_cikis,v_gece);
     IF p_gece_sayisi IS NULL OR p_gece_sayisi NOT BETWEEN 1 AND 365 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Konaklama tarihleri geçersiz.';
@@ -110,7 +115,7 @@ BEGIN
     DECLARE v_oda DECIMAL(16,2);
     DECLARE v_hizmet DECIMAL(16,2);
     DECLARE v_odenen DECIMAL(16,2);
-    CALL sp_konaklama_hesapla(p_konaklama_id,v_gece,v_oda,v_hizmet,v_odenen);
+    CALL sp_konaklama_hesapla(p_konaklama_id,CURRENT_TIMESTAMP,v_gece,v_oda,v_hizmet,v_odenen);
 
     SELECT p_konaklama_id AS konaklama_id, v_gece AS gece_sayisi,
            v_oda AS oda_toplam, v_hizmet AS ek_hizmet_toplam,

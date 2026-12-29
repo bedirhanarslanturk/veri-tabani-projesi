@@ -1,6 +1,6 @@
 -- Workbench'te bu dosyadaki sorgular salt okunurdur.
--- Savunma için aşağıdaki satırı, Prova için USE otel_savunma_prova; çalıştırın.
-USE otel_savunma;
+-- Savunma için aşağıdaki satırı, Prova için USE otel_savunma_prova2; çalıştırın.
+USE otel_savunma2;
 
 SELECT DATABASE() AS secili_sema, (SELECT COUNT(*) FROM Oda) AS oda,
        (SELECT COUNT(*) FROM Misafir) AS misafir,

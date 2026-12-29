@@ -1,4 +1,4 @@
-USE otel_savunma;
+USE otel_savunma2;
 -- sık aranan alanlara indeksler
 create index idx_oda_durum on Oda(durum);
 create index idx_rez_tarih on Rezervasyon(giris_tarihi, cikis_tarihi);

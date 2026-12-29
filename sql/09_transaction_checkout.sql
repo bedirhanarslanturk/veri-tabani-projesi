@@ -1,4 +1,4 @@
-USE otel_savunma;
+USE otel_savunma2;
 
 DELIMITER //
 
@@ -44,7 +44,7 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Çıkış zamanı girişten sonra olmalı.';
     END IF;
 
-    CALL sp_konaklama_hesapla(p_konaklama_id,v_gece,v_oda,v_hizmet,v_odenen);
+    CALL sp_konaklama_hesapla(p_konaklama_id,p_cikis_zamani,v_gece,v_oda,v_hizmet,v_odenen);
     SET v_bakiye=v_oda+v_hizmet-v_odenen;
 
     -- İlk UPDATE oda durumunu tetikleyiciyle temizlikte yapar.

@@ -1,7 +1,7 @@
 # Otel Rezervasyon ve Konaklama Yönetim Sistemi
 
 YZM2033 · Bedirhan Arslantürk ve Abdurrahman Eren Eşkielma  
-[Tanıtım videosu](https://youtu.be/SOtigXXOrFY) · [Postman](postman-collection.json) · [Kurulum](../README.md)
+[Tanıtım videosu · YouTube](https://youtu.be/SOtigXXOrFY) · [Uygulamalı testler · MP4](Avlu-Otel-Demo.mp4) · [Postman](postman-collection.json) · [Kurulum](../README.md)
 
 ## 1. Kapsam ve görevler
 
@@ -33,7 +33,7 @@ Konaklama başladığında oda dolu olur. Gerçek çıkış zamanı ilk kez giri
 
 ## 4. Çıkış, ödeme ve geri alma
 
-`POST /api/resepsiyon/checkout` → `KonaklamaController` → [CheckoutService](../backend/src/main/java/com/otel/service/CheckoutService.java) → [sp_checkout_islemi](../sql/09_transaction_checkout.sql). JDBC parametreleri konaklama ID, tutar ve ödeme türüdür. Sunucu çıkış anını CURRENT_TIMESTAMP ile belirler.
+`POST /api/resepsiyon/checkout` → `KonaklamaController` → [CheckoutService](../backend/src/main/java/com/otel/service/CheckoutService.java) → [KonaklamaRepository](../backend/src/main/java/com/otel/repository/KonaklamaRepository.java) → [sp_checkout_islemi](../sql/09_transaction_checkout.sql). JDBC parametreleri konaklama ID, tutar ve ödeme türüdür. Sunucu çıkış anını CURRENT_TIMESTAMP ile belirler.
 
 Prosedür START TRANSACTION ile başlar ve konaklamayı FOR UPDATE ile kilitler. Çıkış zamanı, tetiklenen oda durumu ve rezervasyon durumu değişir. Tutar doğrulaması bu yazımlardan sonra yapılır. Hata durumunda EXIT HANDLER, ROLLBACK ve RESIGNAL çalıştırır. Başarılı tahsilat ödeme satırıyla birlikte COMMIT edilir. İşlemin tek sahibi MySQL prosedürüdür.
 
@@ -46,11 +46,11 @@ Prosedür START TRANSACTION ile başlar ve konaklamayı FOR UPDATE ile kilitler.
 | İlgili günlük kaydı | 1 | 1 | 3 |
 | Kalan borç | 5.650 TL | 5.650 TL | 0 TL |
 
-Örnekte ilk gece 1.850 TL, sezon kapsamındaki ikinci gece 2.400 TL'dir. İki kahvaltı ve bir spa hizmeti 1.400 TL tutar. Ön ödeme varsa toplamdan düşülür. Yinelenen çıkış isteği ikinci tahsilat oluşturmaz.
+İlk kurulum günündeki örnekte ilk gece 1.850 TL, sezon kapsamındaki ikinci gece 2.400 TL'dir. İki kahvaltı ve bir spa hizmeti 1.400 TL tutar. Ön ödeme varsa toplamdan düşülür. Yinelenen çıkış isteği ikinci tahsilat oluşturmaz.
 
 ## 5. API ve yetkilendirme
 
-Girişte BCrypt doğrulaması yapılır. Sunucu rolü Kullanici tablosundan alır ve JWT'ye yazar. İstekler `Authorization: Bearer <token>` başlığıyla gelir. Filtre imzayı ve süreyi doğrular. Eksik oturuma 401, yetersiz role 403 döner. Misafir ID'si oturumdan alınır. Hesap ve yönetim işlevlerinde denetleyici, servis, veri erişimi ve varlık katmanları ayrıdır. Rezervasyon işlemlerinde denetleyici JdbcTemplate kullanır.
+Girişte BCrypt doğrulaması yapılır. Sunucu rolü Kullanici tablosundan alır ve JWT'ye yazar. İstekler `Authorization: Bearer <token>` başlığıyla gelir. Filtre imzayı ve süreyi doğrular. Eksik oturuma 401, yetersiz role 403 döner. Misafir ID'si oturumdan alınır. Denetleyiciler HTTP isteklerini servislere iletir. Servisler yetki, kimlik ve veri kurallarını uygular. JDBC sorguları repository sınıflarındadır. Örneğin `YeniRezervasyon` kayıt modeli `RezervasyonController` üzerinden `RezervasyonService` katmanına ulaşır. Misafir kimliği oturumdan çözülür ve `RezervasyonRepository.ekle` parametreli INSERT çalıştırır. Konaklama, çıkış ve rapor işlemleri de aynı katman ayrımını izler.
 
 | İstek | MySQL nesnesi |
 |---|---|
@@ -78,6 +78,18 @@ Bu tek çalıştırmada taranan satır sayısı 200'den 4'e düştü. Süreler v
 
 ## 7. Doğrulama ve sınırlar
 
-Ayrı MySQL örneğinde aynı oda ve tarihlere beş eşzamanlı istek gönderildi. Bir istek 201, dört istek 409 döndürdü. İptalden sonra oda yeniden bulundu. Ardışık tarihler kabul edildi. Giriş, ek hizmet, yeni hesap, yönetim işlemleri ve aylık rapor da denendi. Postman koleksiyonu Newman ile varsayılan akışta 33, isteğe bağlı ödeme dahil 36 doğrulamadan geçti. Tarayıcıda üç role ait ekranlar, rezervasyon çakışması ve ödeme öncesi ile sonrası kontrol edildi.
+Ayrı MySQL örneğinde aynı oda ve tarihlere beş eşzamanlı istek gönderildi. Bir istek 201, dört istek 409 döndürdü. İptalden sonra oda yeniden bulundu. Ardışık tarihler kabul edildi. Giriş, ek hizmet, yeni hesap, yönetim işlemleri ve aylık rapor da denendi. Postman koleksiyonu Newman ile varsayılan akışta 33/33, ödeme ve yazma senaryoları açıkken 73/73 doğrulamadan geçti. Bu sayılar iki ayrı çalıştırmaya aittir. Beş yönetim kaynağının ekleme, düzenleme ve silme işlemleri, misafir kaydı, giriş ve hizmet ekleme de ikinci çalıştırmada sınandı. Tarayıcıda üç role ait ekranlar, rezervasyon çakışması ve ödeme öncesi ile sonrası kontrol edildi.
 
-Bu sürüm yerel eğitim ortamı içindir. Ödeme yalnızca örnek veritabanına kaydedilir. Gerçek kart işlemi veya e-posta gönderimi yapılmaz. Konaklama ücreti planlanan rezervasyon gecelerine ve kayıtlı fiyatlara dayanır. Tek rezervasyon için üst sınır 365 gecedir.
+Bu sürüm yerel eğitim ortamı içindir. Ödeme yalnızca örnek veritabanına kaydedilir. Gerçek kart işlemi veya e-posta gönderimi yapılmaz. Hesapta gerçek giriş tarihiyle açık hesap için bugünün tarihi, kapanmış hesap için gerçek çıkış tarihi kullanılır. Aynı gün çıkış bir gecedir. Her gecede o tarihte geçerli son başlayan sezon tarifesi, yoksa oda tipinin temel fiyatı kullanılır. Hizmetler eklenir, ön ödemeler düşülür. Hesap güncel tarifelerden yeniden üretilir. Bu nedenle sonradan fiyat değiştirildiğinde geçmiş hesap dökümü etkilenebilir. Ödeme kayıtlarındaki tahsilat tutarları korunur. Tek rezervasyon ve hesap için üst sınır 365 gecedir.
+
+### Ek kontrol sonuçları
+
+| Senaryo | Gözlenen sonuç |
+|---|---|
+| İki eşzamanlı çıkış | Tek ödeme, bir HTTP 200 ve bir HTTP 409 |
+| Erken çıkış, oda 301 | 2.900 TL oda + 750 TL hizmet − 1.000 TL ön ödeme = 2.650 TL |
+| Giriş günü çıkış, oda 102 | Bir gece ve kahvaltı için 1.450 TL |
+| Bir gün geç çıkış, oda 103 | Ayrı test şemasında prosedüre ertesi gün verildi. Oda bedeli 1.200 TL’den 2.400 TL’ye çıktı. |
+| Hatalı ödeme türü | ROLLBACK sonrası açık hesap değişmedi. |
+
+[Ek videoda](Avlu-Otel-Demo.mp4) aynı rezervasyonu iki kez kaydetme, eksik tutarla çıkış denemesi, başarılı ödeme, işlem günlüğü ve oda görünümü sırasıyla gösterilir.
